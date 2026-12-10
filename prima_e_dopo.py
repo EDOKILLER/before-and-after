@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Prima e dopo (versione 1.3) – finestra e comandi
+Prima e dopo (versione 1.4) – finestra e comandi
 © 2026 Edoardo Battistel
 
 Lo stesso oggetto del cielo a anni di distanza: animazioni (GIF, MP4, pagina con
@@ -12,7 +12,8 @@ Uso:
   prima_e_dopo.py --autotest              prova senza rete (dati simulati), per la compilazione
   prima_e_dopo.py --diagnostica           prova gli archivi in rete
   prima_e_dopo.py --fai M1_ottico         cerca le epoche e fa tutto da riga di comando
-                  (chiavi: M1_ottico, M1_raggiX, Barnard)
+                  (chiavi: M1_ottico, M1_raggiX, CasA_raggiX, Barnard, Groombridge1830,
+                  61Cygni, Lalande21185, NGC2261, NGC1555)
 I risultati vanno in ~/Scrivania/Astronomia/Prima_e_dopo/<oggetto>/.
 """
 import argparse
@@ -360,6 +361,7 @@ def crea_finestra(base=None, autotest=False):
                 return
             e = self.epoche[int(riga)]
             e["usa"] = not e.get("usa")
+            e["usa_manuale"] = True
             M.salva_epoche(self.ogg, self.epoche, self.base)
             self._riempi_tabella()
             return "break"
@@ -381,7 +383,7 @@ def crea_finestra(base=None, autotest=False):
             if a is None or not (1850 < a < 2100):
                 messagebox.showerror("Anno", f"Non capisco «{t}». Scrivi per esempio 1955,85 oppure 1955-11-08.")
                 return
-            e.update(anno=a, anno_manuale=True, anno_approssimato=False, usa=True, data=M.data_da_anno(a).strftime("%Y-%m-%d"))
+            e.update(anno=a, anno_manuale=True, anno_approssimato=False, usa=True, usa_manuale=True, data=M.data_da_anno(a).strftime("%Y-%m-%d"))
             e["nota"] = "anno scritto da te"
             self.epoche = M.ordina_epoche(self.epoche)
             M.salva_epoche(self.ogg, self.epoche, self.base)
@@ -729,7 +731,8 @@ def autotest():
                 prova("MP4", "mp4" in fatti and Path(fatti["mp4"]).stat().st_size > 10000)
             t0 = time.time()
             files = P.crea_barnard(tmp / "barnard")
-            r = M.esegui(M.oggetto("Barnard"), [M.epoca_da_file(f) for f in files], tmp / "ris", log=lambda s: None,
+            r = M.esegui(dict(M.oggetto("Barnard"), cerca_gaia=False), [M.epoca_da_file(f) for f in files],
+                         tmp / "ris", log=lambda s: None,
                          fa_mp4=False)
             m = r["misura"] or {}
             mu = m.get("mu_mas", 0) / 1000

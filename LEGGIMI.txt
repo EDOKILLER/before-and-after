@@ -1,6 +1,27 @@
-PRIMA E DOPO – versione 1.3 (10 novembre 2026)
+PRIMA E DOPO – versione 1.4 (10 novembre 2026)
 © 2026 Edoardo Battistel
 =====================================================================
+
+Novità della 1.4 (dopo la prima prova vera di M 1)
+----------------
+- i tuoi FITS trovati da soli per «M 1 luce visibile» compaiono ma NON spuntati (quelli JWST
+  infrarossi sono segnalati): nella 1.3 un NIRCam del 2022 era diventato il riferimento e la
+  misura confrontava una lastra rossa con l'infrarosso. Spuntali a mano se vuoi; la scelta
+  viene ricordata anche quando rifai «Cerca le epoche».
+- Pan-STARRS: M 1 cade sul bordo di una cella (copriva il 64 % del campo); ora scarica lo
+  stesso ritaglio dalle celle vicine e le unisce.
+- riferimento per l'allineamento = l'epoca che copre più campo; la misura usa la prima e
+  l'ultima epoca che coprono almeno l'80 %; per M 1 e Barnard le epoche sotto il 50 % vengono
+  saltate.
+- nuovi oggetti, tutti con i dati scaricati da soli (nessun file da caricare):
+    Cassiopea A in raggi X (Chandra 1999-oggi, misura dell'espansione; esplosione ~1680);
+    Groombridge 1830, 61 Cygni, Lalande 21185 (moto proprio; moto e distanza chiesti
+      a Gaia DR3 all'ESA, riserva IRSA; risultato salvato in gaia.json);
+    NGC 2261 Nebulosa Variabile di Hubble e NGC 1555 Nebulosa di Hind (solo animazione).
+  Anche Barnard ora prende i valori da Gaia. La stella si cerca entro 15″ dalla posizione
+  prevista (61 Cygni B è a 30″ dalla A).
+IMPORTANTE: con la 1.4 premi di nuovo «1. Cerca le epoche» prima di «2. Prepara» (così
+le epoche salvate dalla 1.3 vengono aggiornate).
 
 Novità della 1.3
 ----------------
@@ -56,7 +77,9 @@ Gli oggetti della lista
 3. Stella di Barnard (moto proprio)
    Stesse survey di M 1. Ritrova la stella in ogni epoca, misura il moto proprio e la
    velocità e li confronta con Gaia DR3 (10,39″ all'anno, 90 km/s).
-4. File tuoi (qualsiasi oggetto)
+4. Cassiopea A in raggi X, Groombridge 1830, 61 Cygni, Lalande 21185, NGC 2261, NGC 1555
+   (dalla 1.4, vedi le novità).
+5. File tuoi (qualsiasi oggetto)
    Scegli tu i FITS («Aggiungi file tuoi…»): almeno due epoche con coordinate WCS.
 In arrivo (grigi nella lista): V838 Monocerotis, SN 1987A, Eta Carinae.
 

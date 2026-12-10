@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-PRIMA E DOPO - MOTORE DI CALCOLO (versione 1.3)
+PRIMA E DOPO - MOTORE DI CALCOLO (versione 1.4)
 ===============================================
 © 2026 Edoardo Battistel
 
@@ -40,7 +40,7 @@ import numpy as np
 from scipy import ndimage as ndi
 
 NOME_PROGRAMMA = "Prima e dopo"
-VERSIONE = "1.3"
+VERSIONE = "1.4"
 AUTORE = "Edoardo Battistel"
 COPYRIGHT = f"© 2026 {AUTORE}"
 FIRMA = f"© 2026 {AUTORE}"
@@ -100,11 +100,66 @@ OGGETTI = [
          fonti=["dss1_red", "dss2_red", "ps1_r"], banda_locale="ottico",
          alias=r"barnard", epoca_centro=1981.0,
          pm_mas=(-801.551, 10362.394), plx_mas=546.976,     # Gaia DR3, epoca 2016,0
-         ra_2016=269.448502, dec_2016=4.739420,
+         pos_catalogo=(269.448502, 4.739420, 2016.0), cerca_gaia=True,
          descrizione=("La stella con il moto proprio più grande del cielo: 10,4″ all'anno verso nord. "
                       "Tra la lastra di Palomar degli anni '50 e Pan-STARRS (2012 circa) si è spostata "
                       "di più di 10 primi d'arco, un terzo del diametro della Luna. Il programma la "
                       "ritrova in ogni epoca, misura il moto proprio e la velocità e li confronta con Gaia.")),
+    dict(chiave="CasA_raggiX", nome="Cassiopea A – resto di supernova in raggi X (Chandra)",
+         breve="Cassiopea A – raggi X", ra=350.8500, dec=58.8150,
+         campo_arcmin=7.0, scala_arcsec=0.5, tipo="espansione", allinea="nessuno",
+         fonti=["chandra"], banda_locale="raggi_x", max_epoche_archivio=8,
+         alias=r"(^|[^a-z0-9])(cas_?a|cassiopea_?a|cassiopeia_?a)($|[^a-z0-9])",
+         centro=(350.86642, 58.81178), centro_nome="stella di neutroni centrale",
+         ellisse=(2.9, 2.9, 0.0), raggio_interno_arcsec=40.0,
+         distanza_pc=3400.0, anno_evento=1680, anno_evento_incerto=True,
+         descrizione=("Il resto di supernova più giovane della nostra Galassia: la luce dell'esplosione "
+                      "arrivò sulla Terra intorno al 1680 (forse la «stella» annotata da Flamsteed), ma "
+                      "nessuno la notò davvero. Chandra la osserva quasi ogni anno dal 1999: il guscio di "
+                      "gas a 30 milioni di gradi si allarga a 5000 km/s. Il programma misura "
+                      "l'espansione tra la prima e l'ultima osservazione, come per M 1.")),
+    dict(chiave="Groombridge1830", nome="Groombridge 1830 (moto proprio)",
+         breve="Groombridge 1830", ra=178.24488, dec=37.71867,
+         campo_arcmin=16.0, scala_arcsec=1.0, tipo="moto_proprio", allinea="stelle",
+         fonti=["dss1_red", "dss2_red", "ps1_r"], banda_locale="ottico", alias=r"groombridge",
+         epoca_centro=1982.0, pos_catalogo=(178.24488, 37.71867, 2000.0),
+         pm_mas=(4003.98, -5813.0), plx_mas=109.0, cerca_gaia=True,
+         descrizione=("Una stella vecchia dell'alone della Galassia che attraversa il disco a più di "
+                      "250 km/s: 7″ all'anno verso sud-est. Moto proprio e distanza vengono chiesti "
+                      "all'archivio Gaia, poi il programma la ritrova nelle lastre di Palomar e in Pan-STARRS.")),
+    dict(chiave="61Cygni", nome="61 Cygni (moto proprio, la prima distanza misurata)",
+         breve="61 Cygni", ra=316.72480, dec=38.74942,
+         campo_arcmin=14.0, scala_arcsec=1.0, tipo="moto_proprio", allinea="stelle",
+         fonti=["dss1_red", "dss2_red", "ps1_r"], banda_locale="ottico", alias=r"61_?cyg",
+         epoca_centro=1982.0, pos_catalogo=(316.72480, 38.74942, 2000.0),
+         pm_mas=(4164.2, 3250.0), plx_mas=286.0, cerca_gaia=True,
+         descrizione=("La «stella volante» di Piazzi: per il suo moto proprio di 5″ all'anno Bessel la "
+                      "scelse e nel 1838 ne misurò la parallasse, la prima distanza di una stella. È una "
+                      "coppia (A e B a circa 30″): il programma segue la A con i dati di Gaia.")),
+    dict(chiave="Lalande21185", nome="Lalande 21185 (moto proprio)",
+         breve="Lalande 21185", ra=165.83413, dec=35.96989,
+         campo_arcmin=14.0, scala_arcsec=1.0, tipo="moto_proprio", allinea="stelle",
+         fonti=["dss1_red", "dss2_red", "ps1_r"], banda_locale="ottico", alias=r"lalande",
+         epoca_centro=1982.0, pos_catalogo=(165.83413, 35.96989, 2000.0),
+         pm_mas=(-580.3, -4767.1), plx_mas=392.6, cerca_gaia=True,
+         descrizione=("Una nana rossa a 8 anni luce, una delle stelle più vicine al Sole: 4,8″ all'anno "
+                      "verso sud. Moto proprio e distanza da Gaia.")),
+    dict(chiave="NGC2261", nome="NGC 2261 – Nebulosa Variabile di Hubble",
+         breve="NGC 2261 – Hubble", ra=99.79167, dec=8.74444,
+         campo_arcmin=6.0, scala_arcsec=1.0, tipo="animazione", allinea="stelle",
+         fonti=["dss1_red", "dss2_red", "ps1_r"], banda_locale="ottico", alias=r"ngc_?2261",
+         descrizione=("Un ventaglio di gas illuminato dalla giovane stella R Monocerotis. Nubi di polvere "
+                      "vicine alla stella ci passano davanti e proiettano ombre: la forma della nebulosa "
+                      "cambia in settimane. Fu l'ultimo oggetto fotografato da Edwin Hubble (1949) e la "
+                      "prima foto ufficiale del telescopio Hale. Solo animazione (cambia la luce, non c'è "
+                      "un movimento da misurare).")),
+    dict(chiave="NGC1555", nome="NGC 1555 – Nebulosa Variabile di Hind",
+         breve="NGC 1555 – Hind", ra=65.48750, dec=19.53500,
+         campo_arcmin=6.0, scala_arcsec=1.0, tipo="animazione", allinea="stelle",
+         fonti=["dss1_red", "dss2_red", "ps1_r"], banda_locale="ottico", alias=r"ngc_?1555|hind",
+         descrizione=("La nebulosa accanto a T Tauri, la stella che dà il nome alle giovani stelle «T Tauri». "
+                      "Scoperta da Hind nel 1852, poi quasi sparita, poi ricomparsa: la sua luminosità "
+                      "cambia perché cambia la luce che la illumina. Solo animazione.")),
     dict(chiave="file_tuoi", nome="File tuoi (qualsiasi oggetto)",
          breve="File tuoi", ra=None, dec=None, campo_arcmin=None, scala_arcsec=None,
          tipo="animazione", allinea="stelle", fonti=[], banda_locale=None, alias=None,
@@ -980,10 +1035,64 @@ def centro_campo(ogg):
 
 def posizione_al_tempo(ogg, anno):
     pmra, pmdec = ogg["pm_mas"]
-    dt = anno - 2016.0
-    dec = ogg["dec_2016"] + pmdec * dt / 3.6e6
-    ra = ogg["ra_2016"] + pmra * dt / 3.6e6 / math.cos(math.radians(dec))
+    ra0, dec0, ep0 = ogg["pos_catalogo"]
+    dt = anno - ep0
+    dec = dec0 + pmdec * dt / 3.6e6
+    ra = ra0 + pmra * dt / 3.6e6 / math.cos(math.radians(dec))
     return ra, dec
+
+
+URL_GAIA_ESA = "https://gea.esac.esa.int/tap-server/tap/sync"
+URL_GAIA_IRSA = "https://irsa.ipac.caltech.edu/TAP/sync"
+
+
+def aggiorna_da_gaia(ogg, base=None, log=print, ferma=None):
+    """Moto proprio, parallasse e posizione (epoca 2016) da Gaia DR3: la stella con il moto
+    proprio più grande entro 1′ dalla posizione prevista. Risultato salvato in gaia.json."""
+    if not ogg.get("cerca_gaia"):
+        return ogg
+    c = cartella_oggetto(ogg, base)
+    p = c / "gaia.json"
+    try:
+        g = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        g = None
+    if g is None:
+        ra, dec = posizione_al_tempo(ogg, 2016.0)
+        dove = f"1=CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', {ra:.6f}, {dec:.6f}, 0.0167))"
+        for url, tab in ((URL_GAIA_ESA, "gaiadr3.gaia_source"), (URL_GAIA_IRSA, "gaia_dr3_source")):
+            q = (f"SELECT TOP 3 source_id, ra, dec, pmra, pmdec, parallax, phot_g_mean_mag FROM {tab} "
+                 f"WHERE {dove} AND pmra IS NOT NULL ORDER BY (pmra*pmra + pmdec*pmdec) DESC")
+            par = {"REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "csv", "QUERY": q}
+            try:
+                import csv
+                t = scarica(url + "?" + urllib.parse.urlencode(par), 90, ferma=ferma).decode("utf-8", "replace")
+                righe = list(csv.DictReader(io.StringIO(t)))
+                r = righe[0]
+                g = dict(source_id=r["source_id"], ra=float(r["ra"]), dec=float(r["dec"]), pmra=float(r["pmra"]),
+                         pmdec=float(r["pmdec"]), parallax=float(r["parallax"]), g=float(r["phot_g_mean_mag"] or 0),
+                         fonte=url.split("/")[2])
+                break
+            except Fermato:
+                raise
+            except Exception as e:
+                log(f"   Gaia ({url.split('/')[2]}): non disponibile ({type(e).__name__} {str(e)[:80]})")
+        if g is not None:
+            c.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps(g, indent=1), encoding="utf-8")
+    atteso = np.array(ogg["pm_mas"], float)
+    if g is not None and np.hypot(*(np.array([g["pmra"], g["pmdec"]]) - atteso)) > 0.15 * np.hypot(*atteso):
+        log(f"   Gaia: la stella trovata ({g['source_id']}) non ha il moto proprio atteso: uso i valori del programma")
+        g = None
+        p.unlink(missing_ok=True)
+    if g is not None:
+        ogg.update(pm_mas=(g["pmra"], g["pmdec"]), plx_mas=g["parallax"], pos_catalogo=(g["ra"], g["dec"], 2016.0),
+                   fonte_pm=f"Gaia DR3 {g['source_id']}")
+        log(f"   Gaia DR3 {g['source_id']}: moto proprio {math.hypot(g['pmra'], g['pmdec']) / 1000:.3f}″/anno, "
+            f"parallasse {g['parallax']:.2f} mas")
+    else:
+        ogg["fonte_pm"] = "valori di catalogo del programma (Gaia non raggiunto)"
+    return ogg
 
 
 def info_file(percorso):
@@ -1011,6 +1120,16 @@ def info_file(percorso):
                 raggi_x=e_raggi_x(h), oggetto=str(h.get("OBJECT", "")).strip(),
                 obs_id=str(h.get("OBS_ID", h.get("OBSID", h.get("ROOTNAME", "")))).strip(),
                 contenuto=str(h.get("CONTENT", "")).upper())
+
+
+def e_infrarosso(i):
+    t = f"{i.get('telescopio', '')} {i.get('strumento', '')}".upper()
+    f = str(i.get("filtro", "")).upper()
+    if any(x in t for x in ("JWST", "SPITZER", "WISE", "HERSCHEL", "2MASS", "AKARI", "NIRCAM", "MIRI", "NIRISS",
+                            "IRAC", "MIPS", "NICMOS", "NEOWISE")):
+        return True
+    m = re.match(r"^F(\d{3,4})", f)
+    return bool(m and "WFC3" in t and int(m.group(1)) >= 1000)
 
 
 def epoca_da_file(percorso):
@@ -1069,9 +1188,19 @@ def cerca_file_locali(ogg, base=None, log=print, profondita=3, max_file=400):
     out = []
     for p in sorted(trovati.values()):
         try:
-            out.append(epoca_da_file(p))
-        except Exception as e:
-            log(f"   {Path(p).name}: non letto ({e})")
+            e = epoca_da_file(p)
+        except Exception as ex:
+            log(f"   {Path(p).name}: non letto ({ex})")
+            continue
+        if ogg.get("banda_locale") == "ottico":
+            i = e.get("_info", {})
+            ir = e_infrarosso(i)
+            e["usa"] = False                       # per la misura servono epoche nella stessa banda
+            e["nota"] = ("INFRAROSSO: non adatto al confronto con le lastre rosse" if ir else
+                         "file tuo: spunta «Usa» solo se è nel rosso/visibile e copre tutta la nebulosa")
+            if ir:
+                e["banda"] = (e.get("banda") + " · infrarosso").strip(" ·")
+        out.append(e)
     if out:
         log(f"   file tuoi trovati in {base}: {len(out)}")
     return out
@@ -1102,7 +1231,8 @@ def unisci_epoche(vecchie, nuove):
     for e in nuove:
         v = per_id.pop(e["id"], None)
         if v:
-            e["usa"] = v.get("usa", e["usa"])
+            if v.get("usa_manuale"):
+                e["usa"], e["usa_manuale"] = v.get("usa", e["usa"]), True
             if v.get("anno_manuale"):
                 e["anno"], e["anno_manuale"], e["anno_approssimato"] = v["anno"], True, False
             if v.get("file") and Path(v["file"]).exists() and not e.get("file"):
@@ -1118,6 +1248,7 @@ def ordina_epoche(ep):
 
 def cerca_epoche(ogg, base=None, log=print, ferma=None, cartella_dati=None):
     log(f"Cerco le epoche di {ogg['nome']}…")
+    aggiorna_da_gaia(ogg, base, log, ferma)
     nuove = []
     if ogg.get("fonti"):
         nuove += epoche_archivio(ogg, log, ferma)
@@ -1130,11 +1261,66 @@ def cerca_epoche(ogg, base=None, log=print, ferma=None, cartella_dati=None):
 
 
 # ----------------------------------------------------------------- scaricamento
+def ritaglio_ps1(filename, ra, dec, lato, scala, progresso=None, ferma=None):
+    size = int(round(lato / 0.25))
+    q = {"red": filename, "ra": f"{ra:.6f}", "dec": f"{dec:.6f}", "size": size, "format": "fits",
+         "output_size": int(round(lato / scala))}
+    b = scarica(URL_PS1_TAGLIO + "?" + urllib.parse.urlencode(q), TIMEOUT_FILE, progresso, ferma,
+                max_byte=400 * 1024 ** 2)
+    if not e_fits_bytes(b):
+        raise ValueError("Pan-STARRS non ha restituito un FITS")
+    return sistema_ps1(b, size)
+
+
+def scarica_celle_vicine_ps1(ep, ogg, cartella, log=print, ferma=None):
+    """Se il campo esce dalla cella Pan-STARRS, scarica lo stesso ritaglio dalle celle vicine
+    (stesso centro): nella riproiezione riempiono la parte che manca."""
+    if "file_extra" in ep and all(Path(f).exists() for f in ep["file_extra"]):
+        return
+    ra, dec = centro_campo(ogg)
+    lato = ogg["campo_arcmin"] * 60
+    principale = (ep.get("scarica") or {}).get("filename", "")
+    nomi = []
+    for dx in (-0.45, 0.0, 0.45):
+        for dy in (-0.45, 0.0, 0.45):
+            if dx == 0 and dy == 0:
+                continue
+            r2 = ra + dx * lato / 3600 / math.cos(math.radians(dec))
+            d2 = dec + dy * lato / 3600
+            try:
+                f = nomi_ps1(r2, d2, "r", ferma).get("r", {}).get("filename", "")
+            except Fermato:
+                raise
+            except Exception:
+                continue
+            if f and f != principale and f not in nomi:
+                nomi.append(f)
+    extra = []
+    for k, f in enumerate(nomi, 2):
+        dest = Path(cartella) / f"{ep['id']}_{k}.fits"
+        if not (dest.exists() and dest.stat().st_size > 2880):
+            try:
+                b = ritaglio_ps1(f, ra, dec, lato, ogg["scala_arcsec"], ferma=ferma)
+            except Fermato:
+                raise
+            except Exception as e:
+                log(f"   Pan-STARRS, cella vicina {f.split('/')[-1]}: non scaricata ({e})")
+                continue
+            dest.write_bytes(b)
+        extra.append(str(dest))
+    ep["file_extra"] = extra
+    if extra:
+        log(f"   Pan-STARRS: {len(extra)} celle vicine per coprire tutto il campo")
+
+
 def scarica_epoca(ep, ogg, base=None, log=print, ferma=None, progresso=None):
     """Scarica il FITS di un'epoca d'archivio (se non c'è già). Restituisce il percorso."""
+    c = cartella_oggetto(ogg, base) / CARTELLA_EPOCHE
+    if (ep.get("scarica") or {}).get("tipo") == "ps1" and ogg.get("campo_arcmin"):
+        c.mkdir(parents=True, exist_ok=True)
+        scarica_celle_vicine_ps1(ep, ogg, c, log, ferma)
     if ep.get("file") and Path(ep["file"]).exists():
         return Path(ep["file"])
-    c = cartella_oggetto(ogg, base) / CARTELLA_EPOCHE
     c.mkdir(parents=True, exist_ok=True)
     dest = c / f"{ep['id']}.fits"
     if dest.exists() and dest.stat().st_size > 2880:
@@ -1159,15 +1345,7 @@ def scarica_epoca(ep, ogg, base=None, log=print, ferma=None, progresso=None):
     elif s.get("tipo") == "ps1":
         if not s.get("filename"):
             raise ValueError("nome dell'immagine Pan-STARRS mancante: rifai «Cerca le epoche»")
-        size = int(round(lato / 0.25))
-        out_size = int(round(lato / ogg["scala_arcsec"]))
-        q = {"red": s["filename"], "ra": f"{ra:.6f}", "dec": f"{dec:.6f}", "size": size, "format": "fits",
-             "output_size": out_size}
-        b = scarica(URL_PS1_TAGLIO + "?" + urllib.parse.urlencode(q), TIMEOUT_FILE, progresso, ferma,
-                    max_byte=400 * 1024 ** 2)
-        if not e_fits_bytes(b):
-            raise ValueError("Pan-STARRS non ha restituito un FITS")
-        b = sistema_ps1(b, size)
+        b = ritaglio_ps1(s["filename"], ra, dec, lato, ogg["scala_arcsec"], progresso, ferma)
     elif s.get("tipo") == "chandra":
         obsid = int(s["obsid"])
         url = URL_CHANDRA_FTP.format(d=obsid % 10, obsid=obsid)
@@ -1253,6 +1431,12 @@ def prepara(ogg, epoche, base=None, log=print, ferma=None, progresso=None, nitid
                                                            f"scarico {e['etichetta']}: {n / 1024 ** 2:.1f} MB"))
                               if progresso else None)
             img = leggi_immagine(p, *centro_campo(ogg)) if ogg.get("ra") is not None else leggi_immagine(p)
+            img["extra"] = []
+            for f in e.get("file_extra") or []:
+                try:
+                    img["extra"].append(leggi_immagine(f))
+                except Exception as ex2:
+                    log(f"   {Path(f).name}: non letto ({ex2})")
         except Fermato:
             raise
         except Exception as ex:
@@ -1278,11 +1462,15 @@ def prepara(ogg, epoche, base=None, log=print, ferma=None, progresso=None, nitid
         if progresso:
             progresso(0.42 + 0.18 * k / len(immagini), f"riproietto {img['epoca']['etichetta']}")
         a, s_src = riproietta(img, g)
+        for ex in img.get("extra", []):                 # celle vicine (Pan-STARRS): riempiono i vuoti
+            b, _ = riproietta(ex, g)
+            a = np.where(np.isfinite(a), a, b)
         valido = float(np.isfinite(a).mean())
         log(f"   {img['epoca']['etichetta']} {testo_anno(img['epoca']['anno'])}: pixel originali {s_src:.2f}″, "
             f"campo coperto {valido * 100:.0f} %")
-        if valido < 0.2:
-            log("      copre troppo poco del campo: saltata")
+        soglia = 0.5 if ogg.get("tipo") in ("espansione", "moto_proprio") else 0.2
+        if valido < soglia:
+            log(f"      copre meno del {soglia * 100:.0f} % del campo: saltata")
             continue
         grezze.append(a)
         info.append(dict(epoca=img["epoca"], raggi_x=img["raggi_x"], esposizione=img["esposizione"],
@@ -1290,10 +1478,13 @@ def prepara(ogg, epoche, base=None, log=print, ferma=None, progresso=None, nitid
     if len(grezze) < 2:
         raise ValueError("meno di due epoche coprono il campo")
     neb = maschera_ellisse(g, ogg, 1.15)
-    rif = len(grezze) - 1                         # riferimento: l'epoca più recente
+    # riferimento per l'allineamento: l'epoca che copre più campo (a parità, la più recente)
+    rif = max(range(len(grezze)), key=lambda k: (round(info[k]["copertura"], 1), k))
     modo = ogg.get("allinea", "stelle")
     if any(i["raggi_x"] for i in info) and modo == "stelle":
         modo = "picco"
+    if modo == "nessuno":
+        log("   allineamento: solo le coordinate dei file (Chandra è preciso a circa 0,6″)")
     if progresso:
         progresso(0.62, "allineamento fine")
     stelle = [trova_stelle(a, neb) for a in grezze]
@@ -1586,7 +1777,8 @@ def frecce_movimento(H_prima, H_dopo, regione, valido, c, s, lato=24, passo=14):
 def misura_espansione(lavoro, log=print, progresso=None):
     ogg, g, info = lavoro["ogg"], lavoro["griglia"], lavoro["info"]
     imgs = lavoro["uguali"]
-    i0, i1 = 0, len(imgs) - 1
+    buone = [k for k, i in enumerate(info) if i["copertura"] >= 0.8] or list(range(len(info)))
+    i0, i1 = buone[0], buone[-1]
     t0_, t1_ = info[i0]["epoca"]["anno"], info[i1]["epoca"]["anno"]
     dt = t1_ - t0_
     if dt < 5:
@@ -1615,7 +1807,7 @@ def misura_espansione(lavoro, log=print, progresso=None):
         raise ValueError("zona della nebulosa troppo piccola o senza dati")
     if progresso:
         progresso(0.78, "misuro l'ingrandimento della nebulosa")
-    s, cx, cy, cmax, (sg, cc) = adatta_scala(H0, H1, regione, (cx0, cy0))
+    s, cx, cy, cmax, (sg, cc) = adatta_scala(H0, H1, regione, (cx0, cy0), 0.97, ogg.get("scala_max", 1.20))
     k = s - 1
     anno_zero = (s * t0_ - t1_) / (s - 1) if k > 1e-4 else None
     ra_c, dec_c = g.pix2world(np.array([cx]), np.array([cy]))
@@ -1702,7 +1894,7 @@ def misura_moto_proprio(lavoro, log=print):
         anno = i["epoca"]["anno"]
         ra_p, dec_p = posizione_al_tempo(ogg, anno)
         px, py = g.world2pix(ra_p, dec_p)
-        r = 40.0 / g.scala
+        r = 15.0 / g.scala
         if not (r < px < g.n - r and r < py < g.n - r):
             log(f"   {i['epoca']['etichetta']}: la stella cade fuori dal campo")
             continue
@@ -1737,7 +1929,7 @@ def misura_moto_proprio(lavoro, log=print):
     if len(punti) >= 3:
         res = float(np.sqrt(np.mean((X - (vx * (t - t.mean()) + X.mean())) ** 2 + (Y - (vy * (t - t.mean()) + Y.mean())) ** 2)) * g.scala)
     log(f"   moto proprio misurato {mu / 1000:.2f}″/anno (Gaia {mu_gaia / 1000:.2f}″/anno), velocità {v:.0f} km/s")
-    return dict(tipo="moto_proprio", punti=punti, pmra_mas=pmra, pmdec_mas=pmdec, mu_mas=mu, mu_gaia_mas=mu_gaia,
+    return dict(tipo="moto_proprio", punti=punti, fonte_pm=ogg.get("fonte_pm", "Gaia DR3"), pmra_mas=pmra, pmdec_mas=pmdec, mu_mas=mu, mu_gaia_mas=mu_gaia,
                 pm_gaia_mas=list(ogg["pm_mas"]), distanza_pc=d_pc, v_kms=v,
                 v_gaia_kms=KMS * mu_gaia / 1000 * d_pc, scarto_arcsec=res,
                 angolo_gradi=(math.degrees(math.atan2(pmra, pmdec)) + 360) % 360,
@@ -1783,7 +1975,12 @@ def righe_risultati(ogg, lavoro, ris):
                   f"i più veloci {num(ris['spost_max_arcsec'])}″",
                   f"  velocità a {num(ris['distanza_pc'], 0)} parsec: tipica {num(ris['v_media_kms'], 0)} km/s, "
                   f"i più veloci {num(ris['v_max_kms'], 0)} km/s"]
-        if ris.get("anno_evento"):
+        if ris.get("anno_evento") and ogg.get("anno_evento_incerto"):
+            r += ["", f"Confronto: la luce dell'esplosione arrivò intorno al {ris['anno_evento']} (data incerta: "
+                  "nessuno la registrò con sicurezza). Nei raggi X si misura il guscio di gas caldo: il suo "
+                  "ritmo di espansione oggi è più lento che all'inizio (il gas frena contro il materiale "
+                  "intorno), quindi l'«anno a velocità costante» esce di solito PIÙ ANTICO della data vera."]
+        elif ris.get("anno_evento"):
             r += ["", f"Confronto: l'esplosione fu vista nel {ris['anno_evento']}. Se l'anno calcolato è più recente "
                   "(di solito esce tra il 1100 e il 1150) non è un errore: il vento di particelle della pulsar "
                   "ha accelerato i filamenti, quindi in passato andavano più piano e l'espansione «a velocità "
@@ -1797,7 +1994,7 @@ def righe_risultati(ogg, lavoro, ris):
     elif ris["tipo"] == "moto_proprio":
         r += [f"Moto proprio misurato: {num(ris['mu_mas'] / 1000, 2)}″ all'anno verso {num(ris['angolo_gradi'], 0)}° "
               "(da Nord verso Est)",
-              f"  Gaia DR3: {num(ris['mu_gaia_mas'] / 1000, 2)}″ all'anno "
+              f"  {ris.get('fonte_pm', 'Gaia DR3')}: {num(ris['mu_gaia_mas'] / 1000, 2)}″ all'anno "
               f"(differenza {num((ris['mu_mas'] - ris['mu_gaia_mas']) / ris['mu_gaia_mas'] * 100, 1)} %)",
               f"  in {num(ris['anni'])} anni la stella si è spostata di {num(ris['spostamento_arcsec'] / 60, 1)}′",
               f"  distanza {num(ris['distanza_pc'], 2)} parsec (parallasse Gaia): velocità nel cielo "
@@ -2274,7 +2471,7 @@ def figura_misura(lavoro, ris, percorso):
         ax.plot(P[:, 0], P[:, 1], "-o", color="#38bdf8", ms=8, mfc="none", mew=2)
         for p, (a, b) in zip(ris["punti"], P):
             ax.annotate(testo_anno(p["anno"], 0), (a, b), xytext=(8, 0), textcoords="offset points", color="#38bdf8")
-        ax.set_title("Stella di Barnard: posizione nelle varie epoche")
+        ax.set_title(f"{lavoro['ogg'].get('breve', '')}: posizione nelle varie epoche")
         t = np.array([p["anno"] for p in ris["punti"]])
         dec = np.array([p["dec"] for p in ris["punti"]])
         ax2.plot(t, (dec - dec[0]) * 3600, "o", ms=9, label="misurato")
@@ -2319,6 +2516,7 @@ def esegui(ogg, epoche, base=None, log=print, ferma=None, progresso=None, nitide
            fa_mp4=True, lato=800):
     """Tutto il lavoro per un oggetto. Restituisce un dict con i percorsi dei risultati."""
     t0 = time.time()
+    aggiorna_da_gaia(ogg, base, log, ferma)
     lavoro = prepara(ogg, epoche, base, log, ferma, progresso, nitidezza_uguale)
     ris = None
     try:

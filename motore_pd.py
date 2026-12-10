@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-PRIMA E DOPO - MOTORE DI CALCOLO (versione 1.1)
+PRIMA E DOPO - MOTORE DI CALCOLO (versione 1.2)
 ===============================================
 © 2026 Edoardo Battistel
 
@@ -40,7 +40,7 @@ import numpy as np
 from scipy import ndimage as ndi
 
 NOME_PROGRAMMA = "Prima e dopo"
-VERSIONE = "1.1"
+VERSIONE = "1.2"
 AUTORE = "Edoardo Battistel"
 COPYRIGHT = f"© 2026 {AUTORE}"
 FIRMA = f"© 2026 {AUTORE}"
@@ -840,33 +840,60 @@ def _leggi_votable(b):
     return righe
 
 
-def osservazioni_chandra(ogg, ferma=None, log=None):
-    """Osservazioni Chandra ACIS senza reticolo, pubbliche, entro 2′ dall'oggetto."""
-    dove = f"CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', {ogg['ra']:.5f}, {ogg['dec']:.5f}, 0.034)) = 1"
-    try:
-        righe = interroga_heasarc("SELECT obsid, name, ra, dec, time, exposure, detector, grating, status "
-                                  "FROM chanmaster WHERE " + dove, ferma)
-    except Exception as e:
-        if log:
-            log(f"   chanmaster con colonne scelte: {type(e).__name__} {str(e)[:80]}; riprovo con tutte le colonne")
-        righe = interroga_heasarc("SELECT * FROM chanmaster WHERE " + dove, ferma)
+def _campo(r, *nomi):
+    for n in nomi:
+        if r.get(n) not in (None, ""):
+            return str(r[n]).strip()
+    return ""
+
+
+def osservazioni_chandra(ogg, ferma=None, log=None, statistiche=None):
+    """Osservazioni Chandra ACIS senza reticolo, pubbliche, entro 3′ dall'oggetto.
+    'statistiche' (dict) riceve righe grezze e motivi di scarto, per la diagnostica."""
+    dove = f"CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', {ogg['ra']:.5f}, {ogg['dec']:.5f}, 0.05)) = 1"
+    righe = interroga_heasarc("SELECT * FROM chanmaster WHERE " + dove, ferma)
+    st = statistiche if statistiche is not None else {}
+    st.update(righe=len(righe), formato=_formato_heasarc[0], colonne=list(righe[0].keys()) if righe else [],
+              esempi=righe[:2], scarti={})
+
+    def scarta(motivo):
+        st["scarti"][motivo] = st["scarti"].get(motivo, 0) + 1
     oss = []
     for r in righe:
-        det = (r.get("detector") or r.get("instrument") or "").upper()
-        gr = (r.get("grating") or "NONE").upper()
-        st = (r.get("status") or "archived").lower()
-        if not det.startswith("ACIS") or gr not in ("NONE", "", "NULL") or st not in ("archived", "public"):
+        det = _campo(r, "detector", "instrument", "instrume").upper()
+        gr = _campo(r, "grating").upper() or "NONE"
+        stato = _campo(r, "status").lower() or "archived"
+        if "ACIS" not in det:
+            scarta(f"non ACIS ({det or 'vuoto'})")
+            continue
+        if gr not in ("NONE", "NULL", "N/A", "NO"):
+            scarta(f"reticolo {gr}")
+            continue
+        if stato in ("scheduled", "unobserved", "canceled", "cancelled", "untriggered", "observed"):
+            scarta(f"stato {stato}")
             continue
         try:
-            obsid = int(float(r.get("obsid")))
-            t = r.get("time") or r.get("start_date") or ""
-            anno = anno_da_mjd(float(t)) if re.match(r"^\d{5}(\.\d*)?$", str(t)) else leggi_data_testo(t)
-            esp = float(r.get("exposure") or 0)
-        except (TypeError, ValueError):
+            obsid = int(float(_campo(r, "obsid", "obs_id")))
+        except ValueError:
+            scarta("obsid illeggibile")
             continue
+        t = _campo(r, "time", "start_date", "start_time", "obs_date")
+        anno = None
+        try:
+            v = float(t)
+            anno = anno_da_mjd(v) if 40000 < v < 80000 else None
+        except ValueError:
+            anno = leggi_data_testo(t)
         if anno is None:
+            scarta(f"data illeggibile ({t[:20]})")
             continue
-        oss.append(dict(obsid=obsid, anno=anno, esposizione=esp, rivelatore=det, nome=r.get("name", "")))
+        try:
+            esp = float(_campo(r, "exposure", "exposure_time") or 0)
+        except ValueError:
+            esp = 0.0
+        oss.append(dict(obsid=obsid, anno=anno, esposizione=esp, rivelatore=det, nome=_campo(r, "name")))
+    if log and st["scarti"]:
+        log("   Chandra: scartate " + ", ".join(f"{n} {m}" for m, n in st["scarti"].items()))
     return oss
 
 
@@ -1949,7 +1976,8 @@ def crea_fotogrammi(lavoro, ris, lato=800, tenuta_ms=1400, n_transizione=14, ms_
         e = info[i]["epoca"]
         return " · ".join(x for x in (e["etichetta"], e.get("banda")) if x)
 
-    titolo_epoca = (lambda a: testo_mese(a)) if x_ray else (lambda a: testo_anno(a, 0))
+    appross = {i["epoca"]["anno"]: i["epoca"].get("anno_approssimato") for i in info}
+    titolo_epoca = (lambda a: testo_mese(a)) if x_ray else (lambda a: ("≈ " if appross.get(a) else "") + testo_anno(a, 0))
     nebulose = stelle_v = None
     if modello:                                   # le stelle restano ferme, si ingrandisce solo la nebulosa
         mst = np.zeros(vista[0].shape, bool)
@@ -2048,7 +2076,8 @@ def immagini_epoche(lavoro, lato=800, con_anno=True):
         if not con_anno:
             out.append(disegna_cornice(im, dict(ogg, breve=""), g, "", "", lato))
             continue
-        out.append(disegna_cornice(im, ogg, g, testo_mese(e["anno"]) if x_ray else testo_anno(e["anno"], 0),
+        out.append(disegna_cornice(im, ogg, g, testo_mese(e["anno"]) if x_ray else
+                                   ("≈ " if e.get("anno_approssimato") else "") + testo_anno(e["anno"], 0),
                                    " · ".join(x for x in (e["etichetta"], e.get("banda")) if x), lato))
     return out
 
@@ -2184,7 +2213,8 @@ def salva_pagina(lavoro, ris, testo, percorso, lato=800):
     info = lavoro["info"]
     x_ray = all(i["raggi_x"] for i in info)
     dati = dict(img=[_jpeg_b64(i) for i in pulite], sopra=_png_b64(sopra) if sopra else None,
-                anni=[testo_mese(i["epoca"]["anno"]) if x_ray else testo_anno(i["epoca"]["anno"], 0) for i in info],
+                anni=[testo_mese(i["epoca"]["anno"]) if x_ray else ("≈ " if i["epoca"].get("anno_approssimato") else "")
+                      + testo_anno(i["epoca"]["anno"], 0) for i in info],
                 valori=[i["epoca"]["anno"] for i in info], mesi=x_ray,
                 nomi=[" · ".join(x for x in (i["epoca"]["etichetta"], i["epoca"].get("banda")) if x) for i in info],
                 testo="\n".join(r for r in testo if not set(r.strip()) <= {"="} or not r.strip()))
@@ -2435,10 +2465,20 @@ def diagnostica(log=print):
     prova("Pan-STARRS r (nomi + ritaglio)", ps1)
 
     def chandra():
-        oss = osservazioni_chandra(oggetto("M1_raggiX"))
+        st = {}
+        try:
+            oss = osservazioni_chandra(oggetto("M1_raggiX"), statistiche=st)
+        finally:
+            if st:
+                log(f"     HEASARC: formato {st.get('formato')!r}, {st.get('righe')} righe grezze; "
+                    f"colonne {st.get('colonne')}")
+                for e in st.get("esempi", []):
+                    log("     riga: " + str({k: v for k, v in e.items() if v not in ('', None)})[:900])
+                if st.get("scarti"):
+                    log(f"     scartate: {st['scarti']}")
         sc = scegli_distribuite(oss, 8)
         if not sc:
-            return "nessuna osservazione"
+            raise ValueError("nessuna osservazione utilizzabile (vedi le righe sopra)")
         o = sc[0]
         url = URL_CHANDRA_FTP.format(d=o["obsid"] % 10, obsid=o["obsid"])
         indice = scarica(url, 60).decode("utf-8", "replace")

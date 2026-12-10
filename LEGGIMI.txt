@@ -1,6 +1,16 @@
-PRIMA E DOPO – versione 1.1 (10 novembre 2026)
+PRIMA E DOPO – versione 1.2 (10 novembre 2026)
 © 2026 Edoardo Battistel
 =====================================================================
+
+Novità della 1.2
+----------------
+- Chandra (HEASARC): filtri più tolleranti (raggio 3′, nomi delle colonne alternativi, stati) e la
+  diagnostica stampa le righe grezze e i motivi di scarto (con la 1.1 HEASARC rispondeva ma
+  nessuna osservazione passava i filtri).
+- Nelle animazioni e nella pagina gli anni approssimati hanno «≈» davanti (per M 1 conta solo la
+  data della prima e dell'ultima epoca: DSS1 7/11/1951 e Pan-STARRS 2012,09, entrambe lette).
+- Nota: la data della lastra DSS2 lo STScI per ora non la dà («Something went wrong»): resta
+  approssimata (≈ 1991) ma non entra nella misura dell'espansione.
 
 Novità della 1.1
 ----------------

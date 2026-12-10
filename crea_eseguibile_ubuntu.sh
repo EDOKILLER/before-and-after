@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Prima e dopo 1.1 – crea l'eseguibile per Ubuntu e lo installa (menu + Scrivania)
+# Prima e dopo 1.2 – crea l'eseguibile per Ubuntu e lo installa (menu + Scrivania)
 # © 2026 Edoardo Battistel
 #
-# Uso:  cd ~/Claude/Astropy/programma_prima_e_dopo/versione_1.1
+# Uso:  cd ~/Claude/Astropy/programma_prima_e_dopo/versione_1.2
 #       bash crea_eseguibile_ubuntu.sh
 # Usa il venv ~/Claude/Astropy/venv_compila (PyInstaller), che vede numpy, scipy,
 # astropy, matplotlib e Pillow di sistema.

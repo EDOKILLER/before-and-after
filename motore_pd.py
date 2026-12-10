@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-PRIMA E DOPO - MOTORE DI CALCOLO (versione 1.7)
+PRIMA E DOPO - MOTORE DI CALCOLO (versione 1.8)
 ===============================================
 © 2026 Edoardo Battistel
 
@@ -40,7 +40,7 @@ import numpy as np
 from scipy import ndimage as ndi
 
 NOME_PROGRAMMA = "Prima e dopo"
-VERSIONE = "1.7"
+VERSIONE = "1.8"
 AUTORE = "Edoardo Battistel"
 COPYRIGHT = f"© 2026 {AUTORE}"
 FIRMA = f"© 2026 {AUTORE}"
@@ -77,7 +77,7 @@ OGGETTI = [
          fonti=["dss1_red", "dss2_red", "ps1_r"], banda_locale="ottico",
          alias=r"(^|[^a-z0-9])(m_?1|crab|granchio)($|[^a-z0-9])",
          centro=(83.633083, 22.014500), centro_nome="pulsar del Granchio",
-         ellisse=(4.3, 3.1, 130.0), raggio_interno_arcsec=25.0,
+         ellisse=(4.3, 3.1, 130.0), raggio_interno_arcsec=25.0, raggio_guscio_arcsec=90.0,
          distanza_pc=2000.0, anno_evento=1054,
          descrizione=("Il resto della supernova vista dagli astronomi cinesi e arabi nel 1054. "
                       "I filamenti si allontanano dal centro a circa 1500 km/s: in 60 anni (lastre "
@@ -1961,9 +1961,31 @@ def misura_espansione(lavoro, log=print, progresso=None):
                 + (f", anno {q['anno_zero']:.0f} ± {q['err_anno_zero']:.0f}" if q.get("anno_zero") else "")
                 + (f", data stimata dell'epoca approssimata {q['data_stimata']:.1f} ± {q['err_data_stimata']:.1f}"
                    if "data_stimata" in q else ""))
+    guscio = []
+    rg = ogg.get("raggio_guscio_arcsec")
+    if rg and anno_zero is not None and len(ep_ok) >= 2:
+        if progresso:
+            progresso(0.87, f"misura sul solo guscio esterno (oltre {rg:.0f}″)")
+        lista = [(ep_ok[0], ep_ok[-1])] + ([(a, b) for a, b in zip(ep_ok[:-1], ep_ok[1:])] if len(ep_ok) >= 3 else [])
+        for a, b in lista:
+            c_ = scala_coppia(lavoro, a, b, (cx, cy), anno_zero, raggio_min=rg)
+            if c_ is None:
+                log(f"   guscio esterno {info[a]['epoca']['etichetta']} → {info[b]['epoca']['etichetta']}: non riuscita")
+                continue
+            sc, cc_, es = c_
+            es = math.hypot(es or 0.0, 0.015 * (sc - 1))
+            ta, tb = info[a]["epoca"]["anno"], info[b]["epoca"]["anno"]
+            q = dict(prima=info[a]["epoca"]["etichetta"], dopo=info[b]["epoca"]["etichetta"], anno_prima=ta,
+                     anno_dopo=tb, ingrandimento_pc=(sc - 1) * 100, err_ingrandimento_pc=es * 100,
+                     correlazione=cc_, anno_zero=(sc * ta - tb) / (sc - 1) if sc - 1 > 1e-4 else None,
+                     err_anno_zero=(tb - ta) / (sc - 1) ** 2 * es if sc - 1 > 1e-4 else None)
+            guscio.append(q)
+            log(f"   guscio esterno (> {rg:.0f}″) {q['prima']} {testo_anno(ta)} → {q['dopo']} {testo_anno(tb)}: "
+                f"+{q['ingrandimento_pc']:.2f} ± {q['err_ingrandimento_pc']:.2f} %"
+                + (f", anno {q['anno_zero']:.0f} ± {q['err_anno_zero']:.0f}" if q["anno_zero"] else ""))
     date_stimate = {info[k]["epoca"]["etichetta"]: float(np.mean(v)) for k, v in stime.items()}
     ris = dict(tipo="espansione", epoca_prima=info[i0]["epoca"]["etichetta"], epoca_dopo=info[i1]["epoca"]["etichetta"],
-               coppie=coppie, date_stimate=date_stimate,
+               coppie=coppie, date_stimate=date_stimate, guscio=guscio, raggio_guscio_arcsec=rg,
                anno_prima=t0_, anno_dopo=t1_, anni=dt, scala=s, ingrandimento_pc=k * 100,
                err_ingrandimento_pc=err_k * 100 if err_k else None, ritmo_pc_anno=k / dt * 100,
                centro_x=cx, centro_y=cy, centro_ra=float(ra_c[0]), centro_dec=float(dec_c[0]),
@@ -1982,7 +2004,7 @@ def misura_espansione(lavoro, log=print, progresso=None):
     return ris
 
 
-def scala_coppia(lavoro, a, b, centro, anno_zero):
+def scala_coppia(lavoro, a, b, centro, anno_zero, raggio_min=None):
     """Ingrandimento tra due epoche qualsiasi, con il centro già trovato: (scala, correlazione)."""
     ogg, g, info, imgs = lavoro["ogg"], lavoro["griglia"], lavoro["info"], lavoro["uguali"]
     sig = max([info[k].get("fwhm_arcsec") or 2.0 for k in (a, b)]) / 2.3548 / g.scala
@@ -2001,7 +2023,7 @@ def scala_coppia(lavoro, a, b, centro, anno_zero):
     Hb[nucleo] = np.nan
     y, x = np.mgrid[0:g.n, 0:g.n]
     r = np.hypot(x - centro[0], y - centro[1]) * g.scala
-    regione = (maschera_ellisse(g, ogg, 1.0) & (r > ogg.get("raggio_interno_arcsec", 20))
+    regione = (maschera_ellisse(g, ogg, 1.0) & (r > (raggio_min or ogg.get("raggio_interno_arcsec", 20)))
                & np.isfinite(Ha) & np.isfinite(Hb))
     ta, tb = info[a]["epoca"]["anno"], info[b]["epoca"]["anno"]
     attesa = (tb - anno_zero) / (ta - anno_zero)
@@ -2130,6 +2152,25 @@ def righe_risultati(ogg, lavoro, ris):
                                 f" → FUORI dagli anni della survey ({a0}-{a1}): qualcosa non torna (lastra o misura)")
                 r.append(f"  la data di {nome} (non nota) ricavata dall'espansione: {testo_anno(d, 1)}{giudizio}")
             r.append("  (se l'espansione fosse rallentata o accelerata, le coppie darebbero ritmi diversi)")
+        if ris.get("guscio"):
+            r += ["", f"Solo il guscio esterno (oltre {ris['raggio_guscio_arcsec']:.0f}″ dal centro, lontano dal cuore "
+                  "che brilla di luce continua):"]
+            for q in ris["guscio"]:
+                r.append(f"  {q['prima']} {testo_anno(q['anno_prima'])} → {q['dopo']} {testo_anno(q['anno_dopo'])}: "
+                         f"+{num(q['ingrandimento_pc'], 2)} ± {num(q['err_ingrandimento_pc'], 2)} %"
+                         + (f" → anno {q['anno_zero']:.0f} ± {q['err_anno_zero']:.0f}" if q.get("anno_zero") else ""))
+            tutti = [(q["prima"], q["dopo"]) for q in ris["guscio"]]
+            conf = []
+            for q in ris["guscio"]:
+                inter = next((c for c in ris.get("coppie", []) if (c["prima"], c["dopo"]) == (q["prima"], q["dopo"])), None)
+                if inter is None and (q["prima"], q["dopo"]) == (ris["epoca_prima"], ris["epoca_dopo"]):
+                    inter = dict(anno_zero=ris["anno_zero"], err_anno_zero=ris.get("err_anno_zero"))
+                if inter and inter.get("anno_zero") and q.get("anno_zero"):
+                    conf.append((q["prima"], q["dopo"], inter["anno_zero"], q["anno_zero"]))
+            if conf:
+                r.append("  confronto con tutta la nebulosa: " + "; ".join(
+                    f"{a}→{b} {x:.0f} → {y:.0f}" for a, b, x, y in conf))
+            del tutti
         if ris.get("anno_evento") and ogg.get("anno_evento_incerto"):
             r += ["", f"Confronto: la luce dell'esplosione arrivò intorno al {ris['anno_evento']} (data incerta: "
                   "nessuno la registrò con sicurezza). Nei raggi X si misura il guscio di gas caldo: il suo "

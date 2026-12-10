@@ -1,6 +1,14 @@
-PRIMA E DOPO – versione 1.7 (10 novembre 2026)
+PRIMA E DOPO – versione 1.8 (10 novembre 2026)
 © 2026 Edoardo Battistel
 =====================================================================
+
+Novità della 1.8
+----------------
+- M 1: le coppie di epoche vengono misurate anche sul SOLO guscio esterno (oltre 90″ dal centro),
+  lontano dal cuore della nebulosa che brilla di luce continua (sincrotrone). Serve a capire se
+  la coppia 1991→2012 (lastra → Pan-STARRS, filtro r largo) dà meno espansione per colpa di
+  quella luce. Nei risultati c'è il confronto «tutta la nebulosa → solo guscio» per ogni coppia.
+Prova vera con la 1.7: 1951→1991 anno 1070 ± 29, 1951→2012 1084 ± 25, 1991→2012 842 ± 105.
 
 Novità della 1.7
 ----------------

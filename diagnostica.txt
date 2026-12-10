@@ -1,0 +1,7 @@
+Prima e dopo 1.0 – diagnostica della rete (2026-11-10 14:14)
+[ok] SkyView DSS1 rosso: FITS 100×100, CTYPE1 RA---TAN, DATE-OBS – (3 s)
+[ok] STScI DSS data della lastra (poss1_red): anno None, DATE-OBS 1951-11-07T09:60:00, lastra 070U (1 s)
+[ERRORE] STScI DSS data della lastra (poss2ukstu_red): ValueError risposta dello STScI non in formato FITS (1 s)
+[ok] Pan-STARRS r (nomi + ritaglio): rings.v3.skycell.1784.059.stk.r.unconv.fits, mjd 0.0; ritaglio 240 px → 60 px, CDELT1 0.000277777784503995, BSOFTEN no (2 s)
+[ERRORE] HEASARC Chandra (chanmaster + archivio): ValueError errore di HEASARC: Unsupported format: csv (1 s)
+[ok] ffmpeg per l'MP4: /usr/bin/ffmpeg

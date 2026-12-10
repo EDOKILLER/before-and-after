@@ -1,0 +1,20 @@
+Prima e dopo 1.0 – autotest (2026-11-10 14:13)  © 2026 Edoardo Battistel
+Python 3.14.4, numpy 2.3.5
+[ok] scipy  1.16.3
+[ok] astropy  7.2.0
+[ok] PIL  12.1.1
+[ok] matplotlib  3.10.7+dfsg1
+[ok] astropy.io.fits e astropy.wcs  
+[ok] tkinter e Pillow per Tk  8.6
+[ok] icona  
+[ok] ffmpeg per l'MP4 (facoltativo)  /usr/bin/ffmpeg
+[ok] lettura delle date  
+[ok] griglia comune (andata e ritorno)  
+[ok] M 1 simulata: anno dell'esplosione (vero 1130)  1120 ± 14, ingrandimento 6.93 % (vero 7,01 %), 27 s
+[ok] M 1 simulata: frecce sui filamenti  39 frecce
+[ok] M 1 simulata: centro dell'espansione  0.1″ dal centro vero
+[ok] file: GIF, pagina con cursore, figura, testo  gif 4488 kB, pagina 269 kB, figura 250 kB, csv 2 kB, mp4 283 kB, testo 1 kB
+[ok] MP4  
+[ok] stella di Barnard simulata: moto proprio (Gaia 10,39″/anno)  10.38″/anno, 90 km/s, 6 s
+[ok] finestra con anteprima e figura  3 epoche nell'anteprima
+AUTOTEST RIUSCITO

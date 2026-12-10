@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-PRIMA E DOPO - MOTORE DI CALCOLO (versione 1.4)
+PRIMA E DOPO - MOTORE DI CALCOLO (versione 1.5)
 ===============================================
 © 2026 Edoardo Battistel
 
@@ -40,7 +40,7 @@ import numpy as np
 from scipy import ndimage as ndi
 
 NOME_PROGRAMMA = "Prima e dopo"
-VERSIONE = "1.4"
+VERSIONE = "1.5"
 AUTORE = "Edoardo Battistel"
 COPYRIGHT = f"© 2026 {AUTORE}"
 FIRMA = f"© 2026 {AUTORE}"
@@ -1621,6 +1621,30 @@ def maschera_stelle(a, raggio):
     return m
 
 
+def maschera_stelle_ferme(a, b, raggio, tolleranza=1.0):
+    """Solo le sorgenti puntiformi che stanno nello stesso punto (entro 'tolleranza' pixel)
+    in tutte e due le immagini: le stelle. I nodi dei filamenti si spostano e restano."""
+    sa = trova_stelle(a, None, max_n=3000, soglia=8.0)
+    sb = trova_stelle(b, None, max_n=3000, soglia=8.0)
+    if len(sa):
+        sa = sa[e_puntiforme(a, sa, max(raggio / 3.0, 1.0))]
+    if len(sb):
+        sb = sb[e_puntiforme(b, sb, max(raggio / 3.0, 1.0))]
+    ia, ib = _accoppia(sa[:, :2] if len(sa) else sa, sb[:, :2] if len(sb) else sb, tolleranza)
+    m = np.zeros(a.shape, bool)
+    if not len(ia):
+        return m
+    st = sb[ib]
+    fmin = max(float(st[:, 2].min()), 1e-12)
+    for sx, sy, f in st:
+        rr = min(raggio * (1 + 0.6 * math.log10(max(f / fmin, 1.0))), 3 * raggio)
+        x0, x1 = int(max(sx - rr - 1, 0)), int(min(sx + rr + 2, a.shape[1]))
+        y0, y1 = int(max(sy - rr - 1, 0)), int(min(sy + rr + 2, a.shape[0]))
+        yy, xx = np.mgrid[y0:y1, x0:x1]
+        m[y0:y1, x0:x1] |= (xx - sx) ** 2 + (yy - sy) ** 2 <= rr ** 2
+    return m
+
+
 def e_puntiforme(a, st, sigma):
     """Vero per le sorgenti rotonde (stelle) e falso per i nodi dei filamenti: le due
     curvature principali (Hessiano dell'immagine levigata) devono essere simili."""
@@ -1731,7 +1755,7 @@ def frecce_movimento(H_prima, H_dopo, regione, valido, c, s, lato=24, passo=14):
                 continue
             T = H_dopo[y - h:y + h, x - h:x + h]
             vm = valido[y - h:y + h, x - h:x + h]
-            if vm.mean() < 0.85:
+            if vm.mean() < 0.7:
                 continue
             righe.append((x, y, float(np.nanstd(T))))
     if not righe:
@@ -1748,7 +1772,7 @@ def frecce_movimento(H_prima, H_dopo, regione, valido, c, s, lato=24, passo=14):
         if yi - h - m < 0 or xi - h - m < 0 or yi + h + m > n or xi + h + m > n:
             continue
         E = H_prima[yi - h - m:yi + h + m, xi - h - m:xi + h + m].astype(np.float64)
-        if np.isfinite(E).mean() < 0.85:
+        if np.isfinite(E).mean() < 0.7:
             continue
         E = np.nan_to_num(E)
         mappa = ncc(E, T)
@@ -1787,7 +1811,11 @@ def misura_espansione(lavoro, log=print, progresso=None):
         f"{info[i1]['epoca']['etichetta']} {testo_anno(t1_)} ({dt:.1f} anni)")
     sig = max([i.get("fwhm_arcsec") or 2.0 for i in info]) / 2.3548 / g.scala
     # le stelle non si espandono: tolte da entrambe le immagini PRIMA del filtro dei dettagli
-    stelle = maschera_stelle(imgs[i1], 2 * sig + 2) | maschera_stelle(imgs[i0], 2 * sig + 2)
+    if any(i["raggi_x"] for i in info):
+        stelle = np.zeros(imgs[i0].shape, bool)     # nei raggi X i punti brillanti sono nodi di gas, non stelle
+    else:
+        stelle = maschera_stelle_ferme(imgs[i0], imgs[i1], 2 * sig + 2)
+    log(f"   stelle ferme tolte: {stelle[maschera_ellisse(g, ogg, 1.0)].mean() * 100:.0f} % della nebulosa")
     pulite = [togli_stelle(imgs[i0], stelle), togli_stelle(imgs[i1], stelle)]
     H0, H1 = (filamenti(a, max(sig * 0.5, 0.7), 6.0) for a in pulite)
     for H in (H0, H1):                            # limita i punti saturi
@@ -2099,12 +2127,20 @@ def colore_velocita(t):
     return tappe[-1][1] + (255,)
 
 
+def frecce_da_disegnare(fr, n_max=250):
+    """Al massimo n_max frecce, distribuite su tutta la nebulosa (nel CSV ci sono tutte)."""
+    if len(fr) <= n_max:
+        return fr
+    passo = len(fr) / n_max
+    return [fr[int(k * passo)] for k in range(n_max)]
+
+
 def disegna_frecce(img, g, ris, lato, esagera=3.0, trasparente=False):
     """Frecce dei filamenti (lunghezza ×esagera) colorate per velocità; centro dell'espansione."""
     from PIL import ImageDraw
     d = ImageDraw.Draw(img, "RGBA")
     u = lato / 800.0
-    fr = ris.get("frecce") or []
+    fr = frecce_da_disegnare(ris.get("frecce") or [])
     vmax = max([f["v_kms"] for f in fr] + [1.0])
     for f in fr:
         x0, y0 = _pixel_fotogramma(g, f["x0"], f["y0"], lato)
@@ -2441,7 +2477,7 @@ def figura_misura(lavoro, ris, percorso):
     ax.set_ylabel("primi d'arco (Nord in alto)")
     ax2 = fig.add_subplot(1, 2, 2)
     if ris["tipo"] == "espansione":
-        fr = ris.get("frecce") or []
+        fr = frecce_da_disegnare(ris.get("frecce") or [], 400)
         if fr:
             import matplotlib.cm as cm
             v = np.array([f["v_kms"] for f in fr])

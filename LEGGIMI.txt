@@ -1,6 +1,16 @@
-PRIMA E DOPO – versione 1.4 (10 novembre 2026)
+PRIMA E DOPO – versione 1.5 (10 novembre 2026)
 © 2026 Edoardo Battistel
 =====================================================================
+
+Novità della 1.5 (dopo le prove vere di M 1 e Cassiopea A)
+----------------
+- misura dell'espansione: vengono tolte solo le stelle VERE, cioè sorgenti puntiformi ferme
+  nello stesso punto nella prima e nell'ultima epoca. Prima venivano tolti anche nodi dei
+  filamenti: questo spingeva la misura verso «meno espansione» (M 1: anno 1075, troppo vecchio;
+  Cassiopea A: quasi tutto il resto cancellato, +0,15 %). Nei raggi X non si toglie niente.
+  Prove simulate: M 1 1112-1153 (vero 1130) con ~400 frecce; Cas A simulata 1689 (vero 1680).
+- nelle immagini al massimo 250 frecce (nel CSV ci sono tutte); il registro dice quanta parte
+  della nebulosa è stata tolta come «stelle».
 
 Novità della 1.4 (dopo la prima prova vera di M 1)
 ----------------

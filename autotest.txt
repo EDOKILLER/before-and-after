@@ -1,4 +1,4 @@
-Prima e dopo 1.4 – autotest (2026-11-10 14:53)  © 2026 Edoardo Battistel
+Prima e dopo 1.5 – autotest (2026-11-10 15:05)  © 2026 Edoardo Battistel
 Python 3.14.4, numpy 2.3.5
 [ok] scipy  1.16.3
 [ok] astropy  7.2.0
@@ -10,10 +10,10 @@ Python 3.14.4, numpy 2.3.5
 [ok] ffmpeg per l'MP4 (facoltativo)  /usr/bin/ffmpeg
 [ok] lettura delle date  
 [ok] griglia comune (andata e ritorno)  
-[ok] M 1 simulata: anno dell'esplosione (vero 1130)  1120 ± 14, ingrandimento 6.93 % (vero 7,01 %), 24 s
-[ok] M 1 simulata: frecce sui filamenti  39 frecce
-[ok] M 1 simulata: centro dell'espansione  0.1″ dal centro vero
-[ok] file: GIF, pagina con cursore, figura, testo  gif 4488 kB, pagina 269 kB, figura 250 kB, csv 2 kB, mp4 283 kB, testo 1 kB
+[ok] M 1 simulata: anno dell'esplosione (vero 1130)  1123 ± 15, ingrandimento 6.95 % (vero 7,01 %), 25 s
+[ok] M 1 simulata: frecce sui filamenti  421 frecce
+[ok] M 1 simulata: centro dell'espansione  0.5″ dal centro vero
+[ok] file: GIF, pagina con cursore, figura, testo  gif 4492 kB, pagina 302 kB, figura 329 kB, csv 26 kB, mp4 317 kB, testo 1 kB
 [ok] MP4  
 [ok] stella di Barnard simulata: moto proprio (Gaia 10,39″/anno)  10.38″/anno, 90 km/s, 6 s
 [ok] finestra con anteprima e figura  3 epoche nell'anteprima

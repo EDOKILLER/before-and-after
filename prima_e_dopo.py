@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Prima e dopo (versione 1.4) – finestra e comandi
+Prima e dopo (versione 1.5) – finestra e comandi
 © 2026 Edoardo Battistel
 
 Lo stesso oggetto del cielo a anni di distanza: animazioni (GIF, MP4, pagina con

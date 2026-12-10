@@ -1,6 +1,15 @@
-PRIMA E DOPO – versione 1.0 (10 novembre 2026)
+PRIMA E DOPO – versione 1.1 (10 novembre 2026)
 © 2026 Edoardo Battistel
 =====================================================================
+
+Novità della 1.1
+----------------
+- le date delle lastre DSS dello STScI con l'ora scritta «09:60:00» (minuto 60) ora si leggono
+  (la 1.0 le scartava e usava una data approssimata);
+- DSS2: se lo STScI non dà il FITS prova un riquadro più grande e il nome «phase2_gsc2», e nel
+  registro scrive che cosa ha risposto;
+- HEASARC (Chandra) non accetta più il formato CSV: ora prova VOTable, poi gli altri formati;
+- se un'epoca ha la data approssimata, la cerca anche nell'intestazione del file scaricato.
 
 Cosa fa
 -------
@@ -87,7 +96,7 @@ Come misura (in breve)
 - Prove con una nebulosa simulata che esplode nel 1130 (lastre sature comprese):
   il programma trova tra 1108 e 1127, con incertezza ±14.
 
-Limiti della 1.0
+Limiti (dalla 1.0)
 ----------------
 - Le immagini Hubble di M 1 (1999-2000 e 2005) non sono ancora usate: arriveranno con
   V838 Mon e SN 1987A, che servono proprio Hubble.

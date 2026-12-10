@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Prima e dopo (versione 1.0) – finestra e comandi
+Prima e dopo (versione 1.1) – finestra e comandi
 © 2026 Edoardo Battistel
 
 Lo stesso oggetto del cielo a anni di distanza: animazioni (GIF, MP4, pagina con
@@ -698,7 +698,8 @@ def autotest():
     prova("ffmpeg per l'MP4 (facoltativo)", True, ff or "NON installato: niente MP4 (sudo apt install ffmpeg)")
     prova("lettura delle date", abs(M.leggi_data_testo("1955-11-08") - 1955.853) < 0.002
           and abs(M.leggi_data_testo("08/11/55") - 1955.853) < 0.002
-          and abs(M.anno_da_mjd(51544.5) - 2000.0) < 0.01 and M.testo_mese(2024.978) == "dic 2024")
+          and abs(M.anno_da_mjd(51544.5) - 2000.0) < 0.01 and M.testo_mese(2024.978) == "dic 2024"
+          and abs(M.leggi_data_testo("1951-11-07T09:60:00") - 1951.8505) < 0.001)
     g = M.Griglia(83.633083, 22.0145, 1.0, 840)
     ra, dec = g.pix2world(np.array([10.0, 500.0]), np.array([700.0, 3.0]))
     x, y = g.world2pix(ra, dec)

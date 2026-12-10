@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-PRIMA E DOPO - MOTORE DI CALCOLO (versione 1.0)
+PRIMA E DOPO - MOTORE DI CALCOLO (versione 1.1)
 ===============================================
 © 2026 Edoardo Battistel
 
@@ -40,7 +40,7 @@ import numpy as np
 from scipy import ndimage as ndi
 
 NOME_PROGRAMMA = "Prima e dopo"
-VERSIONE = "1.0"
+VERSIONE = "1.1"
 AUTORE = "Edoardo Battistel"
 COPYRIGHT = f"© 2026 {AUTORE}"
 FIRMA = f"© 2026 {AUTORE}"
@@ -270,8 +270,8 @@ def leggi_data_testo(t):
     if m:
         y, mo, d = int(m[1]), int(m[2]), int(m[3])
         hh, mi, ss = int(m[4] or 0), int(m[5] or 0), float(m[6] or 0)
-        try:
-            return anno_decimale(datetime(y, mo, d, hh, mi, tzinfo=timezone.utc) + timedelta(seconds=ss))
+        try:      # ore, minuti e secondi sommati: lo STScI scrive anche «09:60:00»
+            return anno_decimale(datetime(y, mo, d, tzinfo=timezone.utc) + timedelta(hours=hh, minutes=mi, seconds=ss))
         except ValueError:
             return None
     m = re.match(r"^(\d{1,2})/(\d{1,2})/(\d{2,4})$", t)            # vecchio formato FITS gg/mm/aa
@@ -731,16 +731,26 @@ def nuova_epoca(**k):
     return e
 
 
+SURVEY_STSCI_RISERVA = {"poss2ukstu_red": ["poss2ukstu_red", "phase2_gsc2"], "poss1_red": ["poss1_red", "phase1_gsc1"]}
+
+
 def data_lastra_stsci(ra, dec, survey, ferma=None):
-    """Data della lastra DSS (STScI): (anno, testo, id lastra)."""
-    q = {"v": survey, "r": f"{ra:.5f}", "d": f"{dec:.5f}", "e": "J2000", "h": "2", "w": "2",
-         "f": "fits", "c": "none", "fov": "NONE", "v3": ""}
-    b = scarica(URL_DSS_STSCI + "?" + urllib.parse.urlencode(q), TIMEOUT_DOMANDA, ferma=ferma)
-    if not e_fits_bytes(b):
-        raise ValueError("risposta dello STScI non in formato FITS")
-    h = intestazione_grezza(b)
-    a = anno_da_intestazione(h)
-    return a, str(h.get("DATE-OBS", "")), str(h.get("PLATEID", h.get("PLATE", "")))
+    """Data della lastra DSS (STScI): (anno, testo, id lastra). Prova più riquadri e,
+    per la DSS2, anche il nome «phase2_gsc2»; se fallisce dice che cosa ha risposto."""
+    ultimo = ""
+    for v in SURVEY_STSCI_RISERVA.get(survey, [survey]):
+        for lato in ("2", "5"):
+            q = {"v": v, "r": f"{ra:.5f}", "d": f"{dec:.5f}", "e": "J2000", "h": lato, "w": lato,
+                 "f": "fits", "c": "none", "fov": "NONE", "v3": ""}
+            b = scarica(URL_DSS_STSCI + "?" + urllib.parse.urlencode(q), TIMEOUT_DOMANDA, ferma=ferma)
+            if not e_fits_bytes(b):
+                testo = re.sub(r"<[^>]+>", " ", b[:3000].decode("latin-1", "replace"))
+                ultimo = f"{v}, {lato}′: " + " ".join(testo.split())[:160]
+                continue
+            h = intestazione_grezza(b)
+            a = anno_da_intestazione(h)
+            return a, str(h.get("DATE-OBS", "")), str(h.get("PLATEID", h.get("PLATE", "")))
+    raise ValueError("risposta dello STScI non in formato FITS (" + ultimo + ")")
 
 
 def nomi_ps1(ra, dec, filtri="r", ferma=None):
@@ -758,42 +768,49 @@ def nomi_ps1(ra, dec, filtri="r", ferma=None):
     return out
 
 
+FORMATI_HEASARC = ["votable", "", "csv", "votable/td"]     # il 10/11 HEASARC rifiutava «csv»; "" = senza formato
+_formato_heasarc = [None]
+
+
 def interroga_heasarc(query, ferma=None):
-    """ADQL al TAP di HEASARC; prova CSV e poi VOTable (come Variable Star Searcher 1.2)."""
+    """ADQL al TAP di HEASARC: prova più formati (ricorda quello che funziona)."""
     ultimo = None
-    for fmt in ("csv", "votable"):
-        par = {"REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": fmt, "RESPONSEFORMAT": fmt, "QUERY": query,
-               "MAXREC": "5000"}
+    ok = _formato_heasarc[0]
+    prove = ([ok] if ok is not None else []) + [f for f in FORMATI_HEASARC if f != ok]
+    for fmt in prove:
+        par = {"REQUEST": "doQuery", "LANG": "ADQL", "QUERY": query, "MAXREC": "5000"}
+        if fmt:
+            par.update(FORMAT=fmt, RESPONSEFORMAT=fmt)
         try:
             b = scarica(URL_HEASARC_TAP + "?" + urllib.parse.urlencode(par), 90, ferma=ferma)
-        except urllib.error.HTTPError as e:
+            testa = b[:3000].lstrip()
+            if b"<VOTABLE" in testa or testa.startswith(b"<?xml"):
+                righe = _leggi_votable(b)
+            elif testa.startswith(b"<"):
+                raise ValueError("risposta di HEASARC non valida (HTML)")
+            else:
+                import csv
+                testo = b.decode("utf-8", "replace")
+                if "unsupported" in testo[:300].lower() or "error" in testo[:120].lower():
+                    raise ValueError(testo[:200])
+                r = csv.reader(io.StringIO(testo))
+                campi = [c.strip().lower() for c in next(r, [])]
+                righe = [dict(zip(campi, [v.strip() for v in x])) for x in r if x]
+        except Fermato:
+            raise
+        except (ValueError, urllib.error.HTTPError) as e:
             ultimo = e
+            if "column" in str(e).lower() or "colonna" in str(e).lower():
+                raise                                  # errore della domanda, non del formato
             continue
-        testa = b[:3000].lstrip()
-        if b"<VOTABLE" in testa or testa.startswith(b"<?xml"):
-            righe = _leggi_votable(b)
-        elif testa.startswith(b"<"):
-            ultimo = ValueError("risposta di HEASARC non valida (HTML)")
-            continue
-        else:
-            import csv
-            testo = b.decode("utf-8", "replace")
-            if "error" in testo[:300].lower() and "," not in testo.splitlines()[0]:
-                ultimo = ValueError(testo[:200])
-                continue
-            r = csv.reader(io.StringIO(testo))
-            try:
-                campi = [c.strip().lower() for c in next(r)]
-            except StopIteration:
-                return []
-            righe = [dict(zip(campi, [v.strip() for v in x])) for x in r if x]
+        _formato_heasarc[0] = fmt
         return righe
     raise ultimo or ValueError("HEASARC non risponde")
 
 
 def _leggi_votable(b):
     import xml.etree.ElementTree as ET
-    campi, righe = [], []
+    campi, righe, binaria = [], [], False
     for _, el in ET.iterparse(io.BytesIO(b), events=("end",)):
         tag = el.tag.rsplit("}", 1)[-1]
         if tag == "FIELD":
@@ -801,8 +818,25 @@ def _leggi_votable(b):
         elif tag == "TR":
             righe.append(dict(zip(campi, [(td.text or "").strip() for td in el])))
             el.clear()
+        elif tag in ("BINARY", "BINARY2"):
+            binaria = True
         elif tag == "INFO" and el.get("value", "").upper() == "ERROR":
             raise ValueError("errore di HEASARC: " + (el.text or "")[:200])
+    if binaria and not righe:
+        from astropy.io.votable import parse_single_table
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            t = parse_single_table(io.BytesIO(b)).to_table()
+        for r in t:
+            d = {}
+            for c in t.colnames:
+                v = r[c]
+                if hasattr(v, "mask") and v.mask:
+                    v = ""
+                elif isinstance(v, bytes):
+                    v = v.decode("utf-8", "replace")
+                d[c.lower()] = str(v).strip()
+            righe.append(d)
     return righe
 
 
@@ -1199,6 +1233,12 @@ def prepara(ogg, epoche, base=None, log=print, ferma=None, progresso=None, nitid
             e["errore"] = str(ex)[:200]
             continue
         e.pop("errore", None)
+        if e.get("anno_approssimato") and not e.get("anno_manuale"):
+            a = anno_da_intestazione(img["intestazione"])
+            if a is not None and 1940 < a < 2100:
+                e.update(anno=a, anno_approssimato=False, nota="data letta dal file scaricato",
+                         data=data_da_anno(a).strftime("%Y-%m-%d"))
+                log(f"   {e['etichetta']}: data letta dal file, {testo_anno(a, 2)}")
         img["epoca"] = e
         immagini.append(img)
     salva_epoche(ogg, epoche, base)
@@ -2375,6 +2415,8 @@ def diagnostica(log=print):
             raise ValueError("non è un FITS: " + b[:80].decode("latin-1"))
         return f"FITS {h.get('NAXIS1')}×{h.get('NAXIS2')}, CTYPE1 {h.get('CTYPE1')}, DATE-OBS {h.get('DATE-OBS', '–')}"
     prova("SkyView DSS1 rosso", skyview)
+    prova("lettura della data «1951-11-07T09:60:00»",
+          lambda: f"{leggi_data_testo('1951-11-07T09:60:00'):.4f}")
     for s in ("poss1_red", "poss2ukstu_red"):
         prova(f"STScI DSS data della lastra ({s})",
               lambda s=s: "anno {0}, DATE-OBS {1}, lastra {2}".format(*data_lastra_stsci(m1["ra"], m1["dec"], s)))
@@ -2386,8 +2428,10 @@ def diagnostica(log=print):
              "output_size": 60}
         b = scarica(URL_PS1_TAGLIO + "?" + urllib.parse.urlencode(q), 120)
         h = intestazione_grezza(b) if e_fits_bytes(b) else {}
+        date = {k: v for k, v in h.items() if "MJD" in k or "DATE" in k or k.startswith("EXP")}
         return (f"{d.get('shortname', '?')}, mjd {d.get('mjd', '–')}; ritaglio 240 px → {h.get('NAXIS1')} px, "
-                f"CDELT1 {h.get('CDELT1', h.get('CD1_1'))}, BSOFTEN {'sì' if 'BSOFTEN' in h else 'no'}")
+                f"CDELT1 {h.get('CDELT1', h.get('CD1_1'))}, BSOFTEN {'sì' if 'BSOFTEN' in h else 'no'}; "
+                f"anno dall'intestazione {testo_anno(anno_da_intestazione(h), 2)}; date {date}")
     prova("Pan-STARRS r (nomi + ritaglio)", ps1)
 
     def chandra():

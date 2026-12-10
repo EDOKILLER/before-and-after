@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Prima e dopo (versione 1.8) – finestra e comandi
+Prima e dopo (versione 1.9) – finestra e comandi
 © 2026 Edoardo Battistel
 
 Lo stesso oggetto del cielo a anni di distanza: animazioni (GIF, MP4, pagina con
@@ -12,7 +12,7 @@ Uso:
   prima_e_dopo.py --autotest              prova senza rete (dati simulati), per la compilazione
   prima_e_dopo.py --diagnostica           prova gli archivi in rete
   prima_e_dopo.py --fai M1_ottico         cerca le epoche e fa tutto da riga di comando
-                  (chiavi: M1_ottico, M1_raggiX, CasA_raggiX, Barnard, Groombridge1830,
+                  (chiavi: M1_ottico, M1_raggiX, EtaCar_Hubble, CasA_raggiX, Barnard, Groombridge1830,
                   61Cygni, Lalande21185, NGC2261, NGC1555)
 I risultati vanno in ~/Scrivania/Astronomia/Prima_e_dopo/<oggetto>/.
 """

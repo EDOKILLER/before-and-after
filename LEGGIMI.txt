@@ -1,6 +1,18 @@
-PRIMA E DOPO – versione 1.8 (10 novembre 2026)
+PRIMA E DOPO – versione 1.9 (10 novembre 2026)
 © 2026 Edoardo Battistel
 =====================================================================
+
+Novità della 1.9
+----------------
+- nuovo oggetto: Eta Carinae – la nebulosa Homunculus (Hubble). Il programma cerca le immagini
+  Hubble in MAST (WFPC2, ACS, WFC3; filtri F631N, F658N, F656N, F550M, F555W, F606W, F625W,
+  F675W, F814W), sceglie il filtro presente nel maggior numero di anni, al massimo 6 epoche,
+  scarica i prodotti combinati (_drc / _drz), allinea sulla stella (immagine levigata di 0,3″:
+  funziona anche con il buco di saturazione al centro) e misura l'espansione come per M 1
+  (campo 30″ a 0,05″/pixel, 2350 parsec). L'anno trovato va confrontato con la Grande
+  Eruzione del 1843. Prova simulata: 1845 ± 17 (vero 1843).
+- la diagnostica prova MAST e stampa le righe grezze (per correggere i filtri se servisse).
+- M 1 chiuso con il guscio esterno: 1104 ± 18 (prova vera della 1.8).
 
 Novità della 1.8
 ----------------
@@ -116,7 +128,7 @@ Gli oggetti della lista
    (dalla 1.4, vedi le novità).
 5. File tuoi (qualsiasi oggetto)
    Scegli tu i FITS («Aggiungi file tuoi…»): almeno due epoche con coordinate WCS.
-In arrivo (grigi nella lista): V838 Monocerotis, SN 1987A, Eta Carinae.
+In arrivo (grigi nella lista): V838 Monocerotis, SN 1987A.
 
 Come si usa
 -----------

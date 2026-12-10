@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-PRIMA E DOPO - MOTORE DI CALCOLO (versione 1.8)
+PRIMA E DOPO - MOTORE DI CALCOLO (versione 1.9)
 ===============================================
 © 2026 Edoardo Battistel
 
@@ -40,7 +40,7 @@ import numpy as np
 from scipy import ndimage as ndi
 
 NOME_PROGRAMMA = "Prima e dopo"
-VERSIONE = "1.8"
+VERSIONE = "1.9"
 AUTORE = "Edoardo Battistel"
 COPYRIGHT = f"© 2026 {AUTORE}"
 FIRMA = f"© 2026 {AUTORE}"
@@ -105,6 +105,22 @@ OGGETTI = [
                       "Tra la lastra di Palomar degli anni '50 e Pan-STARRS (2012 circa) si è spostata "
                       "di più di 10 primi d'arco, un terzo del diametro della Luna. Il programma la "
                       "ritrova in ogni epoca, misura il moto proprio e la velocità e li confronta con Gaia.")),
+    dict(chiave="EtaCar_Hubble", nome="Eta Carinae – la nebulosa Homunculus (Hubble)",
+         breve="Eta Carinae – Homunculus", ra=161.264963, dec=-59.684528,
+         campo_arcmin=0.5, scala_arcsec=0.05, tipo="espansione", allinea="picco",
+         picco_raggio_arcsec=2.0, picco_max_arcsec=5.0, picco_sigma_arcsec=0.3,
+         fonti=["hubble"], banda_locale="ottico", max_epoche_archivio=6,
+         filtri_hubble=["F631N", "F658N", "F656N", "F550M", "F555W", "F606W", "F625W", "F675W", "F814W"],
+         alias=r"(^|[^a-z0-9])(eta_?car|homunculus|ngc_?3372)($|[^a-z0-9])",
+         centro=(161.264963, -59.684528), centro_nome="stella Eta Carinae",
+         ellisse=(10.0, 6.0, 132.0), raggio_interno_arcsec=1.5, scala_max=1.45,
+         distanza_pc=2350.0, anno_evento=1843,
+         descrizione=("Nel 1843 Eta Carinae divenne per qualche anno la seconda stella più brillante del cielo: "
+                      "la «Grande Eruzione» espulse circa dieci masse solari di gas, che oggi formano i due lobi "
+                      "dell'Homunculus (18″ di lunghezza). Le immagini Hubble dal 1993 a oggi lo mostrano "
+                      "crescere di circa 0,06″ all'anno, a 650 km/s. Il programma prende da MAST al massimo 6 "
+                      "epoche nello stesso tipo di filtro, le allinea sulla stella e misura l'espansione come per M 1: "
+                      "qui l'anno trovato dovrebbe essere vicino al 1843.")),
     dict(chiave="CasA_raggiX", nome="Cassiopea A – resto di supernova in raggi X (Chandra)",
          breve="Cassiopea A – raggi X", ra=350.8500, dec=58.8150,
          campo_arcmin=7.0, scala_arcsec=0.5, tipo="espansione", allinea="nessuno",
@@ -170,7 +186,6 @@ OGGETTI = [
 IN_ARRIVO = [
     ("V838 Monocerotis – eco di luce (Hubble 2002-2006)", "versione futura"),
     ("SN 1987A – l'anello che si accende", "versione futura"),
-    ("Eta Carinae – la nebulosa Homunculus", "versione futura"),
 ]
 
 FONTI = {
@@ -183,6 +198,7 @@ FONTI = {
     "ps1_r": dict(etichetta="Pan-STARRS r", strumento="Pan-STARRS1 1,8 m (Haleakala), immagine sommata",
                   banda="r (con H-alfa)", anno_ripiego=2012.0, nota_ripiego="survey 3π: 2010-2014"),
     "chandra": dict(etichetta="Chandra ACIS", strumento="Chandra ACIS", banda="raggi X 0,5-7 keV"),
+    "hubble": dict(etichetta="Hubble", strumento="Hubble Space Telescope", banda="visibile"),
 }
 
 
@@ -233,9 +249,10 @@ class Fermato(Exception):
     """L'utente ha premuto «Ferma»."""
 
 
-def scarica(url, timeout=TIMEOUT_DOMANDA, progresso=None, ferma=None, max_byte=None):
-    """Scarica un indirizzo con un tempo massimo TOTALE (non solo per pacchetto)."""
-    req = urllib.request.Request(url, headers=UA)
+def scarica(url, timeout=TIMEOUT_DOMANDA, progresso=None, ferma=None, max_byte=None, dati=None):
+    """Scarica un indirizzo con un tempo massimo TOTALE (non solo per pacchetto); con 'dati' fa un POST."""
+    req = urllib.request.Request(url, data=dati, headers=dict(UA, **({"Content-Type": "application/x-www-form-urlencoded"}
+                                                                     if dati is not None else {})))
     t0 = time.time()
     with urllib.request.urlopen(req, timeout=min(timeout, 60)) as f:
         totale = int(f.headers.get("Content-Length") or 0)
@@ -729,17 +746,21 @@ def applica_trasformazione(a, B, u):
     return campiona(a, qx.ravel(), qy.ravel()).reshape(a.shape)
 
 
-def picco(a, centro=None, raggio=None):
-    """Posizione (x, y) del punto più brillante (levigato), vicino al centro se indicato."""
-    b = ndi.gaussian_filter(np.nan_to_num(a), 2.0)
+def picco(a, centro=None, raggio=None, sigma=2.0):
+    """Posizione (x, y) del punto più brillante (levigato), vicino al centro se indicato.
+    Con 'sigma' grande anche una stella satura (buco al centro) dà il centro giusto."""
+    b = ndi.gaussian_filter(np.nan_to_num(a), sigma)
     if centro is not None and raggio:
         y, x = np.mgrid[0:a.shape[0], 0:a.shape[1]]
         b = np.where(np.hypot(x - centro[0], y - centro[1]) <= raggio, b, -np.inf)
     yp, xp = np.unravel_index(int(np.argmax(b)), b.shape)
-    sub = np.clip(np.nan_to_num(a[max(yp - 3, 0):yp + 4, max(xp - 3, 0):xp + 4]), 0, None)
+    w = max(3, int(round(1.5 * sigma)))
+    base = b if sigma > 2.5 else np.nan_to_num(a)          # stella satura: baricentro sull'immagine levigata
+    sub = base[max(yp - w, 0):yp + w + 1, max(xp - w, 0):xp + w + 1]
+    sub = np.clip(sub - (np.median(sub) if sigma > 2.5 else 0), 0, None)
     if sub.sum() <= 0:
         return float(xp), float(yp)
-    yy, xx = np.mgrid[max(yp - 3, 0):max(yp - 3, 0) + sub.shape[0], max(xp - 3, 0):max(xp - 3, 0) + sub.shape[1]]
+    yy, xx = np.mgrid[max(yp - w, 0):max(yp - w, 0) + sub.shape[0], max(xp - w, 0):max(xp - w, 0) + sub.shape[1]]
     return float((xx * sub).sum() / sub.sum()), float((yy * sub).sum() / sub.sum())
 
 
@@ -974,6 +995,80 @@ def osservazioni_chandra(ogg, ferma=None, log=None, statistiche=None):
     return oss
 
 
+URL_MAST = "https://mast.stsci.edu/api/v0/invoke"
+URL_MAST_FILE = "https://mast.stsci.edu/api/v0.1/Download/file?uri="
+
+
+def mast(servizio, parametri, ferma=None, pagine=2000):
+    """Richiesta all'API di MAST (POST, JSON); aspetta se la risposta è «EXECUTING»."""
+    req = {"service": servizio, "params": parametri, "format": "json", "pagesize": pagine, "page": 1,
+           "removenullcolumns": True}
+    dati = urllib.parse.urlencode({"request": json.dumps(req)}).encode()
+    for _ in range(12):
+        b = scarica(URL_MAST, 120, ferma=ferma, dati=dati)
+        r = json.loads(b.decode("utf-8", "replace"))
+        if r.get("status") in ("COMPLETE", None) and "data" in r:
+            return r["data"]
+        if r.get("status") == "ERROR":
+            raise ValueError("MAST: " + str(r.get("msg", ""))[:200])
+        time.sleep(5)
+    raise TimeoutError("MAST non ha finito la ricerca in un minuto")
+
+
+def osservazioni_hubble(ogg, ferma=None, log=None, statistiche=None):
+    """Immagini Hubble (CAOM) attorno all'oggetto, nei filtri scelti, con un prodotto combinato."""
+    righe = mast("Mast.Caom.Cone", {"ra": ogg["ra"], "dec": ogg["dec"], "radius": 0.004}, ferma)
+    st = statistiche if statistiche is not None else {}
+    st.update(righe=len(righe), colonne=list(righe[0].keys()) if righe else [], esempi=righe[:2], scarti={})
+
+    def scarta(m):
+        st["scarti"][m] = st["scarti"].get(m, 0) + 1
+    filtri = [f.upper() for f in ogg.get("filtri_hubble", [])]
+    oss = []
+    for r in righe:
+        if str(r.get("obs_collection", "")).upper() != "HST":
+            scarta("non HST")
+            continue
+        if str(r.get("dataproduct_type", "")).lower() != "image":
+            scarta("non immagine")
+            continue
+        strum = str(r.get("instrument_name", "")).upper()
+        if "STIS" in strum or "NICMOS" in strum or "FOC" in strum or "FGS" in strum or "COS" in strum:
+            scarta(f"strumento {strum.split('/')[0]}")
+            continue
+        f = re.sub(r"[^A-Z0-9;]", "", str(r.get("filters", "")).upper())
+        f = next((x for x in f.split(";") if x.startswith("F") and x != "CLEAR"), f)
+        if f not in filtri:
+            scarta(f"filtro {f or '?'}")
+            continue
+        try:
+            anno = anno_da_mjd(float(r.get("t_min")))
+            esp = float(r.get("t_exptime") or 0)
+        except (TypeError, ValueError):
+            scarta("data illeggibile")
+            continue
+        if esp <= 0.05:
+            scarta("esposizione nulla")
+            continue
+        oss.append(dict(obsid=str(r.get("obsid")), obs_id=str(r.get("obs_id", "")), anno=anno, esposizione=esp,
+                        strumento=strum, filtro=f, livello=int(float(r.get("calib_level") or 0))))
+    if log and st["scarti"]:
+        log("   Hubble: scartate " + ", ".join(f"{n} {m}" for m, n in sorted(st["scarti"].items(), key=lambda x: -x[1])[:8]))
+    return oss
+
+
+def scegli_hubble(oss, filtri, n_max):
+    """Un solo tipo di filtro (quello con più anni diversi, a parità quello prima nella lista),
+    poi un'osservazione per anno (la più lunga), distribuite nel tempo."""
+    if not oss:
+        return []
+    anni = {}
+    for o in oss:
+        anni.setdefault(o["filtro"], set()).add(int(o["anno"]))
+    migliore = max(anni, key=lambda f: (len(anni[f]), -filtri.index(f) if f in filtri else -99))
+    return scegli_distribuite([o for o in oss if o["filtro"] == migliore], n_max)
+
+
 def scegli_distribuite(oss, n_max):
     """Al massimo n_max osservazioni, una per anno (la più lunga), distribuite nel tempo."""
     per_anno = {}
@@ -1040,6 +1135,24 @@ def epoche_archivio(ogg, log=print, ferma=None):
                 raise
             except Exception as e:
                 log(f"   Pan-STARRS: non disponibile ({type(e).__name__}: {str(e)[:100]})")
+        elif f == "hubble":
+            try:
+                oss = osservazioni_hubble(ogg, ferma, log)
+                scelte = scegli_hubble(oss, [x.upper() for x in ogg.get("filtri_hubble", [])],
+                                       ogg.get("max_epoche_archivio", 6))
+                log(f"   Hubble (MAST): {len(oss)} immagini nei filtri scelti; filtro "
+                    f"{scelte[0]['filtro'] if scelte else '–'}, ne uso {len(scelte)}")
+                for o in scelte:
+                    out.append(nuova_epoca(id=f"hst_{re.sub(r'[^A-Za-z0-9]+', '_', o['obs_id'] or o['obsid'])}",
+                                           fonte="hubble", etichetta=f"Hubble {o['strumento'].split('/')[0]} {o['filtro']}",
+                                           strumento=f"Hubble {o['strumento']}", banda=o["filtro"], anno=o["anno"],
+                                           data=data_da_anno(o["anno"]).strftime("%Y-%m-%d"),
+                                           nota=f"{o['obs_id']}, esposizione {o['esposizione']:.0f} s",
+                                           scarica={"tipo": "hubble", "obsid": o["obsid"]}))
+            except Fermato:
+                raise
+            except Exception as e:
+                log(f"   Hubble (MAST): non disponibile ({type(e).__name__}: {str(e)[:120]})")
         elif f == "chandra":
             try:
                 oss = osservazioni_chandra(ogg, ferma, log)
@@ -1378,6 +1491,17 @@ def scarica_epoca(ep, ogg, base=None, log=print, ferma=None, progresso=None):
         if not s.get("filename"):
             raise ValueError("nome dell'immagine Pan-STARRS mancante: rifai «Cerca le epoche»")
         b = ritaglio_ps1(s["filename"], ra, dec, lato, ogg["scala_arcsec"], progresso, ferma)
+    elif s.get("tipo") == "hubble":
+        prodotti = mast("Mast.Caom.Products", {"obsid": s["obsid"]}, ferma)
+        uri = scegli_prodotto_hubble(prodotti)
+        if not uri:
+            raise ValueError("nessun prodotto combinato (_drz/_drc) per questa osservazione Hubble")
+        b = scarica(URL_MAST_FILE + urllib.parse.quote(uri, safe=":/"), TIMEOUT_FILE, progresso, ferma,
+                    max_byte=800 * 1024 ** 2)
+        if b[:2] == b"\x1f\x8b":
+            b = gzip.decompress(b)
+        if not e_fits_bytes(b):
+            raise ValueError("MAST non ha restituito un FITS")
     elif s.get("tipo") == "chandra":
         obsid = int(s["obsid"])
         url = URL_CHANDRA_FTP.format(d=obsid % 10, obsid=obsid)
@@ -1396,6 +1520,21 @@ def scarica_epoca(ep, ogg, base=None, log=print, ferma=None, progresso=None):
     ep["file"] = str(dest)
     log(f"   scaricato {dest.name} ({len(b) / 1024 ** 2:.1f} MB)")
     return dest
+
+
+def scegli_prodotto_hubble(prodotti):
+    """Il prodotto combinato migliore: drc (corretto per l'effetto di carica) poi drz; mai le singole esposizioni."""
+    cand = []
+    for p in prodotti:
+        nome = str(p.get("productFilename", "")).lower()
+        uri = p.get("dataURI", "")
+        if not uri or not nome.endswith(".fits"):
+            continue
+        for k, suff in enumerate(("_drc.fits", "_drz.fits", "_c0m.fits")):
+            if nome.endswith(suff):
+                cand.append((k, 0 if "hst_" not in nome else 1, nome, uri))
+    cand.sort()
+    return cand[0][3] if cand else None
 
 
 def sistema_ps1(b, size_richiesto):
@@ -1539,14 +1678,16 @@ def prepara(ogg, epoche, base=None, log=print, ferma=None, progresso=None, nitid
                 f"correzione al centro {sp * g.scala:.1f}″)")
     elif modo == "picco":
         c = g.world2pix(ogg["ra"], ogg["dec"]) if ogg.get("ra") is not None else (g.c, g.c)
-        pr = picco(grezze[rif], c, 30.0 / g.scala)
+        rp = ogg.get("picco_raggio_arcsec", 30.0) / g.scala
+        sp_ = ogg.get("picco_sigma_arcsec", 2.0 * g.scala) / g.scala
+        pr = picco(grezze[rif], c, rp, sp_)
         for k in range(len(grezze)):
             if k == rif:
                 info[k]["allineamento"] = "riferimento (punto più brillante)"
                 continue
-            pk = picco(grezze[k], c, 30.0 / g.scala)
+            pk = picco(grezze[k], c, rp, sp_)
             u = np.array([pk[0] - pr[0], pk[1] - pr[1]])
-            if math.hypot(*u) * g.scala > 3:      # Chandra è preciso a ~0,6″: uno scarto grande è un picco sbagliato
+            if math.hypot(*u) * g.scala > ogg.get("picco_max_arcsec", 3.0):   # Chandra ~0,6″: scarto grande = picco sbagliato
                 info[k]["allineamento"] = "solo coordinate WCS (punto più brillante non affidabile)"
                 log(f"   {info[k]['epoca']['etichetta']}: punto più brillante a {math.hypot(*u) * g.scala:.1f}″, "
                     "tengo le coordinate del file")
@@ -2602,6 +2743,8 @@ def crediti(info):
             c.add("Pan-STARRS1 (STScI)")
         elif f == "chandra":
             c.add("NASA Chandra X-ray Observatory (archivio HEASARC)")
+        elif f == "hubble":
+            c.add("NASA/ESA Hubble Space Telescope (archivio MAST, STScI)")
         else:
             c.add("file dell'utente")
     return "; ".join(sorted(c))
@@ -2869,6 +3012,27 @@ def diagnostica(log=print):
                 f"CDELT1 {h.get('CDELT1', h.get('CD1_1'))}, BSOFTEN {'sì' if 'BSOFTEN' in h else 'no'}; "
                 f"anno dall'intestazione {testo_anno(anno_da_intestazione(h), 2)}; date {date}")
     prova("Pan-STARRS r (nomi + ritaglio)", ps1)
+
+    def hubble():
+        st = {}
+        eta = oggetto("EtaCar_Hubble")
+        try:
+            oss = osservazioni_hubble(eta, statistiche=st)
+        finally:
+            if st:
+                log(f"     MAST: {st.get('righe')} righe; colonne {st.get('colonne', [])[:40]}")
+                for e in st.get("esempi", []):
+                    log("     riga: " + str({k: v for k, v in e.items() if v not in ('', None)})[:700])
+                log(f"     scartate: {st.get('scarti')}")
+        sc = scegli_hubble(oss, [x.upper() for x in eta["filtri_hubble"]], 6)
+        if not sc:
+            raise ValueError("nessuna immagine utilizzabile (vedi sopra)")
+        pr = mast("Mast.Caom.Products", {"obsid": sc[0]["obsid"]})
+        uri = scegli_prodotto_hubble(pr)
+        return (f"{len(oss)} immagini nei filtri; scelte {len(sc)} in {sc[0]['filtro']} "
+                f"({', '.join(testo_anno(o['anno'], 1) for o in sc)}); prodotto: {uri or 'NESSUNO'} "
+                f"(prodotti: {len(pr)})")
+    prova("MAST Hubble (Eta Carinae)", hubble)
 
     def chandra():
         st = {}

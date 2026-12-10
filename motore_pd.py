@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-PRIMA E DOPO - MOTORE DI CALCOLO (versione 1.5)
+PRIMA E DOPO - MOTORE DI CALCOLO (versione 1.6)
 ===============================================
 © 2026 Edoardo Battistel
 
@@ -40,7 +40,7 @@ import numpy as np
 from scipy import ndimage as ndi
 
 NOME_PROGRAMMA = "Prima e dopo"
-VERSIONE = "1.5"
+VERSIONE = "1.6"
 AUTORE = "Edoardo Battistel"
 COPYRIGHT = f"© 2026 {AUTORE}"
 FIRMA = f"© 2026 {AUTORE}"
@@ -808,6 +808,22 @@ def data_lastra_stsci(ra, dec, survey, ferma=None):
     raise ValueError("risposta dello STScI non in formato FITS (" + ultimo + ")")
 
 
+URL_DSS_ESO = "https://archive.eso.org/dss/dss/image"
+SURVEY_ESO = {"poss1_red": "DSS1", "poss2ukstu_red": "DSS2-red"}
+
+
+def data_lastra_eso(ra, dec, survey, ferma=None):
+    """Riserva: data della lastra DSS dal server DSS dell'ESO."""
+    q = {"ra": f"{ra:.5f}", "dec": f"{dec:.5f}", "equinox": "J2000", "name": "", "x": "2", "y": "2",
+         "Sky-Survey": SURVEY_ESO.get(survey, "DSS2-red"), "mime-type": "download-fits", "statsmode": "WEBFORM"}
+    b = scarica(URL_DSS_ESO + "?" + urllib.parse.urlencode(q), TIMEOUT_DOMANDA, ferma=ferma)
+    if not e_fits_bytes(b):
+        testo = re.sub(r"<[^>]+>", " ", b[:2000].decode("latin-1", "replace"))
+        raise ValueError("risposta dell'ESO non in formato FITS (" + " ".join(testo.split())[:120] + ")")
+    h = intestazione_grezza(b)
+    return anno_da_intestazione(h), str(h.get("DATE-OBS", "")), str(h.get("PLATEID", h.get("PLATE", "")))
+
+
 def nomi_ps1(ra, dec, filtri="r", ferma=None):
     t = scarica(URL_PS1_NOMI + "?" + urllib.parse.urlencode({"ra": ra, "dec": dec, "filters": filtri}),
                 TIMEOUT_DOMANDA, ferma=ferma).decode("utf-8", "replace")
@@ -983,7 +999,17 @@ def epoche_archivio(ogg, log=print, ferma=None):
             except Fermato:
                 raise
             except Exception as e:
-                log(f"   {info['etichetta']}: data della lastra non trovata ({type(e).__name__}: {str(e)[:80]})")
+                log(f"   {info['etichetta']}: STScI senza data ({type(e).__name__}: {str(e)[:70]}); provo l'ESO")
+                try:
+                    anno, testo, lastra = data_lastra_eso(ra, dec, info["stsci"], ferma)
+                    if anno is not None:
+                        nota = f"lastra {lastra} (data dall'ESO)" if lastra else "data dall'ESO"
+                        log(f"   {info['etichetta']}: lastra {lastra or '?'} del {testo or '?'} (ESO)")
+                except Fermato:
+                    raise
+                except Exception as e2:
+                    log(f"   {info['etichetta']}: data della lastra non trovata neanche all'ESO "
+                        f"({type(e2).__name__}: {str(e2)[:80]})")
             if anno is None:
                 anno, appross = info["anno_ripiego"], True
                 nota = f"data approssimata ({info['nota_ripiego']}): correggila se la conosci"
@@ -1893,7 +1919,38 @@ def misura_espansione(lavoro, log=print, progresso=None):
     log(f"   frecce: {len(buone)} filamenti misurati (su {len(fr)} provati)")
     v = [f["v_kms"] for f in buone]
     az_f = [f["anno_zero"] for f in buone if f["anno_zero"] is not None]
+    coppie, stime = [], {}
+    ep_ok = [k for k, i in enumerate(info) if i["copertura"] >= 0.8]
+    if anno_zero is not None and len(ep_ok) >= 3:
+        if progresso:
+            progresso(0.86, "controllo con le coppie di epoche")
+        for a, b in zip(ep_ok[:-1], ep_ok[1:]):
+            c_ = scala_coppia(lavoro, a, b, (cx, cy), anno_zero)
+            if c_ is None:
+                log(f"   coppia {info[a]['epoca']['etichetta']} → {info[b]['epoca']['etichetta']}: misura non riuscita")
+                continue
+            sc, cc_ = c_
+            ta, tb = info[a]["epoca"]["anno"], info[b]["epoca"]["anno"]
+            ea, eb = info[a]["epoca"], info[b]["epoca"]
+            q = dict(prima=ea["etichetta"], dopo=eb["etichetta"], anno_prima=ta, anno_dopo=tb, scala=sc,
+                     ingrandimento_pc=(sc - 1) * 100, correlazione=cc_,
+                     anno_prima_approssimato=bool(ea.get("anno_approssimato")),
+                     anno_dopo_approssimato=bool(eb.get("anno_approssimato")),
+                     anno_zero=(sc * ta - tb) / (sc - 1) if sc - 1 > 1e-4 else None)
+            # data dell'epoca approssimata ricavata dal modello (anno_zero della coppia principale)
+            if ea.get("anno_approssimato") and not eb.get("anno_approssimato"):
+                q["data_stimata"] = anno_zero + (tb - anno_zero) / sc
+                stime.setdefault(a, []).append(q["data_stimata"])
+            elif eb.get("anno_approssimato") and not ea.get("anno_approssimato"):
+                q["data_stimata"] = anno_zero + sc * (ta - anno_zero)
+                stime.setdefault(b, []).append(q["data_stimata"])
+            coppie.append(q)
+            log(f"   coppia {ea['etichetta']} {testo_anno(ta)} → {eb['etichetta']} {testo_anno(tb)}: "
+                f"+{(sc - 1) * 100:.2f} % (correlazione {cc_:.3f})"
+                + (f", data stimata dell'epoca approssimata {q['data_stimata']:.1f}" if "data_stimata" in q else ""))
+    date_stimate = {info[k]["epoca"]["etichetta"]: float(np.mean(v)) for k, v in stime.items()}
     ris = dict(tipo="espansione", epoca_prima=info[i0]["epoca"]["etichetta"], epoca_dopo=info[i1]["epoca"]["etichetta"],
+               coppie=coppie, date_stimate=date_stimate,
                anno_prima=t0_, anno_dopo=t1_, anni=dt, scala=s, ingrandimento_pc=k * 100,
                err_ingrandimento_pc=err_k * 100 if err_k else None, ritmo_pc_anno=k / dt * 100,
                centro_x=cx, centro_y=cy, centro_ra=float(ra_c[0]), centro_dec=float(dec_c[0]),
@@ -1910,6 +1967,32 @@ def misura_espansione(lavoro, log=print, progresso=None):
         log(f"   anno dell'esplosione (espansione sempre uguale): {anno_zero:.0f}"
             + (f" ± {err_anno:.0f}" if err_anno else ""))
     return ris
+
+
+def scala_coppia(lavoro, a, b, centro, anno_zero):
+    """Ingrandimento tra due epoche qualsiasi, con il centro già trovato: (scala, correlazione)."""
+    ogg, g, info, imgs = lavoro["ogg"], lavoro["griglia"], lavoro["info"], lavoro["uguali"]
+    sig = max([info[k].get("fwhm_arcsec") or 2.0 for k in (a, b)]) / 2.3548 / g.scala
+    if any(info[k]["raggi_x"] for k in (a, b)):
+        stelle = np.zeros(imgs[a].shape, bool)
+    else:
+        stelle = maschera_stelle_ferme(imgs[a], imgs[b], 2 * sig + 2)
+    Ha, Hb = (filamenti(togli_stelle(imgs[k], stelle), max(sig * 0.5, 0.7), 6.0) for k in (a, b))
+    for H in (Ha, Hb):
+        v = H[np.isfinite(H)]
+        if v.size:
+            lo, hi = np.percentile(v, [0.5, 99.5])
+            np.clip(H, lo, hi, out=H)
+    nucleo = ndi.binary_dilation(stelle, iterations=1)
+    Ha[nucleo] = np.nan
+    Hb[nucleo] = np.nan
+    y, x = np.mgrid[0:g.n, 0:g.n]
+    r = np.hypot(x - centro[0], y - centro[1]) * g.scala
+    regione = (maschera_ellisse(g, ogg, 1.0) & (r > ogg.get("raggio_interno_arcsec", 20))
+               & np.isfinite(Ha) & np.isfinite(Hb))
+    ta, tb = info[a]["epoca"]["anno"], info[b]["epoca"]["anno"]
+    attesa = (tb - anno_zero) / (ta - anno_zero)
+    return adatta_scala_settore(Ha, Hb, regione, centro, attesa)
 
 
 # =============================================================================
@@ -2003,6 +2086,27 @@ def righe_risultati(ogg, lavoro, ris):
                   f"i più veloci {num(ris['spost_max_arcsec'])}″",
                   f"  velocità a {num(ris['distanza_pc'], 0)} parsec: tipica {num(ris['v_media_kms'], 0)} km/s, "
                   f"i più veloci {num(ris['v_max_kms'], 0)} km/s"]
+        if ris.get("coppie"):
+            r += ["", "Controllo con le coppie di epoche (stesso centro):"]
+            for q in ris["coppie"]:
+                pa = ("≈ " if q["anno_prima_approssimato"] else "") + testo_anno(q["anno_prima"])
+                pb = ("≈ " if q["anno_dopo_approssimato"] else "") + testo_anno(q["anno_dopo"])
+                r.append(f"  {q['prima']} {pa} → {q['dopo']} {pb}: +{num(q['ingrandimento_pc'], 2)} % "
+                         f"(correlazione {num(q['correlazione'], 2)})"
+                         + (f" → anno {q['anno_zero']:.0f}" if q.get("anno_zero") and not
+                            (q["anno_prima_approssimato"] or q["anno_dopo_approssimato"]) else ""))
+            for nome, d in (ris.get("date_stimate") or {}).items():
+                ep = next((i["epoca"] for i in lavoro["info"] if i["epoca"]["etichetta"] == nome), {})
+                fonte = FONTI.get(ep.get("fonte"), {})
+                intervallo = re.findall(r"(\d{4})-(\d{4})", fonte.get("nota_ripiego", ""))
+                giudizio = ""
+                if intervallo:
+                    a0, a1 = map(int, intervallo[0])
+                    giudizio = (f" → dentro gli anni della survey ({a0}-{a1}): le tre epoche sono coerenti"
+                                if a0 - 2 <= d <= a1 + 2 else
+                                f" → FUORI dagli anni della survey ({a0}-{a1}): qualcosa non torna (lastra o misura)")
+                r.append(f"  la data di {nome} (non nota) ricavata dall'espansione: {testo_anno(d, 1)}{giudizio}")
+            r.append("  (se l'espansione fosse rallentata o accelerata, le coppie darebbero ritmi diversi)")
         if ris.get("anno_evento") and ogg.get("anno_evento_incerto"):
             r += ["", f"Confronto: la luce dell'esplosione arrivò intorno al {ris['anno_evento']} (data incerta: "
                   "nessuno la registrò con sicurezza). Nei raggi X si misura il guscio di gas caldo: il suo "
@@ -2684,6 +2788,10 @@ def diagnostica(log=print):
     for s in ("poss1_red", "poss2ukstu_red"):
         prova(f"STScI DSS data della lastra ({s})",
               lambda s=s: "anno {0}, DATE-OBS {1}, lastra {2}".format(*data_lastra_stsci(m1["ra"], m1["dec"], s)))
+
+    for s_ in ("poss2ukstu_red",):
+        prova(f"ESO DSS data della lastra ({SURVEY_ESO[s_]})",
+              lambda s_=s_: "anno {0}, DATE-OBS {1}, lastra {2}".format(*data_lastra_eso(m1["ra"], m1["dec"], s_)))
 
     def ps1():
         n = nomi_ps1(m1["ra"], m1["dec"], "r")

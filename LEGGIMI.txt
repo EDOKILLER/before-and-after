@@ -1,6 +1,16 @@
-PRIMA E DOPO – versione 1.5 (10 novembre 2026)
+PRIMA E DOPO – versione 1.6 (10 novembre 2026)
 © 2026 Edoardo Battistel
 =====================================================================
+
+Novità della 1.6
+----------------
+- controllo con le coppie di epoche: con tre o più epoche, oltre a prima→ultima misura anche
+  ogni coppia vicina (per M 1: 1951→1991 e 1991→2012) con lo stesso centro. Per un'epoca
+  con la data non nota (la lastra DSS2) ricava dall'espansione in che anno è stata presa e
+  dice se cade negli anni della survey (POSS-II 1985-2000): se sì, le tre lastre sono coerenti.
+- data delle lastre DSS: se lo STScI non la dà, prova il server DSS dell'ESO.
+Prima prova vera con la 1.5: M 1 anno 1084 ± 25 (261 frecce), Cassiopea A 0,20 % all'anno,
+anno 1510 ± 151 (come le misure professionali; la data vera è ~1680 perché il gas ha frenato).
 
 Novità della 1.5 (dopo le prove vere di M 1 e Cassiopea A)
 ----------------

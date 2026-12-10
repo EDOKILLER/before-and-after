@@ -1,6 +1,13 @@
-PRIMA E DOPO – versione 1.6 (10 novembre 2026)
+PRIMA E DOPO – versione 1.7 (10 novembre 2026)
 © 2026 Edoardo Battistel
 =====================================================================
+
+Novità della 1.7
+----------------
+- la data delle lastre dall'ESO è scritta «1991/10/18»: ora si legge (DSS2 di M 1: 18/10/1991).
+- ogni coppia di epoche ha la sua incertezza (8 settori + 1,5 %), anche sull'anno e sulla
+  data stimata: una coppia di soli 20 anni ha un'incertezza molto più grande.
+IMPORTANTE: premi «1. Cerca le epoche» per M 1, così la DSS2 prende la data dell'ESO.
 
 Novità della 1.6
 ----------------

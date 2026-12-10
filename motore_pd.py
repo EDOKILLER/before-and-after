@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-PRIMA E DOPO - MOTORE DI CALCOLO (versione 1.6)
+PRIMA E DOPO - MOTORE DI CALCOLO (versione 1.7)
 ===============================================
 © 2026 Edoardo Battistel
 
@@ -40,7 +40,7 @@ import numpy as np
 from scipy import ndimage as ndi
 
 NOME_PROGRAMMA = "Prima e dopo"
-VERSIONE = "1.6"
+VERSIONE = "1.7"
 AUTORE = "Edoardo Battistel"
 COPYRIGHT = f"© 2026 {AUTORE}"
 FIRMA = f"© 2026 {AUTORE}"
@@ -327,6 +327,12 @@ def leggi_data_testo(t):
         hh, mi, ss = int(m[4] or 0), int(m[5] or 0), float(m[6] or 0)
         try:      # ore, minuti e secondi sommati: lo STScI scrive anche «09:60:00»
             return anno_decimale(datetime(y, mo, d, tzinfo=timezone.utc) + timedelta(hours=hh, minutes=mi, seconds=ss))
+        except ValueError:
+            return None
+    m = re.match(r"^(\d{4})/(\d{1,2})/(\d{1,2})$", t)                # ESO: aaaa/mm/gg
+    if m:
+        try:
+            return anno_decimale(datetime(int(m[1]), int(m[2]), int(m[3]), tzinfo=timezone.utc))
         except ValueError:
             return None
     m = re.match(r"^(\d{1,2})/(\d{1,2})/(\d{2,4})$", t)            # vecchio formato FITS gg/mm/aa
@@ -1929,25 +1935,32 @@ def misura_espansione(lavoro, log=print, progresso=None):
             if c_ is None:
                 log(f"   coppia {info[a]['epoca']['etichetta']} → {info[b]['epoca']['etichetta']}: misura non riuscita")
                 continue
-            sc, cc_ = c_
+            sc, cc_, es = c_
+            es = math.hypot(es or 0.0, 0.015 * (sc - 1))      # come la coppia principale: + 1,5 % sistematico
             ta, tb = info[a]["epoca"]["anno"], info[b]["epoca"]["anno"]
             ea, eb = info[a]["epoca"], info[b]["epoca"]
             q = dict(prima=ea["etichetta"], dopo=eb["etichetta"], anno_prima=ta, anno_dopo=tb, scala=sc,
                      ingrandimento_pc=(sc - 1) * 100, correlazione=cc_,
                      anno_prima_approssimato=bool(ea.get("anno_approssimato")),
                      anno_dopo_approssimato=bool(eb.get("anno_approssimato")),
-                     anno_zero=(sc * ta - tb) / (sc - 1) if sc - 1 > 1e-4 else None)
+                     err_ingrandimento_pc=es * 100,
+                     anno_zero=(sc * ta - tb) / (sc - 1) if sc - 1 > 1e-4 else None,
+                     err_anno_zero=(tb - ta) / (sc - 1) ** 2 * es if sc - 1 > 1e-4 else None)
             # data dell'epoca approssimata ricavata dal modello (anno_zero della coppia principale)
             if ea.get("anno_approssimato") and not eb.get("anno_approssimato"):
                 q["data_stimata"] = anno_zero + (tb - anno_zero) / sc
+                q["err_data_stimata"] = (tb - anno_zero) / sc ** 2 * es
                 stime.setdefault(a, []).append(q["data_stimata"])
             elif eb.get("anno_approssimato") and not ea.get("anno_approssimato"):
                 q["data_stimata"] = anno_zero + sc * (ta - anno_zero)
+                q["err_data_stimata"] = abs(ta - anno_zero) * es
                 stime.setdefault(b, []).append(q["data_stimata"])
             coppie.append(q)
             log(f"   coppia {ea['etichetta']} {testo_anno(ta)} → {eb['etichetta']} {testo_anno(tb)}: "
-                f"+{(sc - 1) * 100:.2f} % (correlazione {cc_:.3f})"
-                + (f", data stimata dell'epoca approssimata {q['data_stimata']:.1f}" if "data_stimata" in q else ""))
+                f"+{(sc - 1) * 100:.2f} ± {es * 100:.2f} % (correlazione {cc_:.3f})"
+                + (f", anno {q['anno_zero']:.0f} ± {q['err_anno_zero']:.0f}" if q.get("anno_zero") else "")
+                + (f", data stimata dell'epoca approssimata {q['data_stimata']:.1f} ± {q['err_data_stimata']:.1f}"
+                   if "data_stimata" in q else ""))
     date_stimate = {info[k]["epoca"]["etichetta"]: float(np.mean(v)) for k, v in stime.items()}
     ris = dict(tipo="espansione", epoca_prima=info[i0]["epoca"]["etichetta"], epoca_dopo=info[i1]["epoca"]["etichetta"],
                coppie=coppie, date_stimate=date_stimate,
@@ -1992,7 +2005,17 @@ def scala_coppia(lavoro, a, b, centro, anno_zero):
                & np.isfinite(Ha) & np.isfinite(Hb))
     ta, tb = info[a]["epoca"]["anno"], info[b]["epoca"]["anno"]
     attesa = (tb - anno_zero) / (ta - anno_zero)
-    return adatta_scala_settore(Ha, Hb, regione, centro, attesa)
+    r_tot = adatta_scala_settore(Ha, Hb, regione, centro, attesa)
+    if r_tot is None:
+        return None
+    ang = (np.degrees(np.arctan2(-(x - centro[0]), y - centro[1])) + 360) % 360
+    ss = []
+    for j in range(8):
+        q = adatta_scala_settore(Ha, Hb, regione & (ang >= j * 45) & (ang < (j + 1) * 45), centro, r_tot[0])
+        if q:
+            ss.append(q[0])
+    err = float(np.std(ss, ddof=1) / math.sqrt(len(ss))) if len(ss) >= 3 else None
+    return r_tot[0], r_tot[1], err
 
 
 # =============================================================================
@@ -2091,9 +2114,9 @@ def righe_risultati(ogg, lavoro, ris):
             for q in ris["coppie"]:
                 pa = ("≈ " if q["anno_prima_approssimato"] else "") + testo_anno(q["anno_prima"])
                 pb = ("≈ " if q["anno_dopo_approssimato"] else "") + testo_anno(q["anno_dopo"])
-                r.append(f"  {q['prima']} {pa} → {q['dopo']} {pb}: +{num(q['ingrandimento_pc'], 2)} % "
-                         f"(correlazione {num(q['correlazione'], 2)})"
-                         + (f" → anno {q['anno_zero']:.0f}" if q.get("anno_zero") and not
+                r.append(f"  {q['prima']} {pa} → {q['dopo']} {pb}: +{num(q['ingrandimento_pc'], 2)} ± "
+                         f"{num(q.get('err_ingrandimento_pc'), 2)} % (correlazione {num(q['correlazione'], 2)})"
+                         + (f" → anno {q['anno_zero']:.0f} ± {q['err_anno_zero']:.0f}" if q.get("anno_zero") and not
                             (q["anno_prima_approssimato"] or q["anno_dopo_approssimato"]) else ""))
             for nome, d in (ris.get("date_stimate") or {}).items():
                 ep = next((i["epoca"] for i in lavoro["info"] if i["epoca"]["etichetta"] == nome), {})

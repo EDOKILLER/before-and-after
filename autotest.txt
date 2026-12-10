@@ -1,4 +1,4 @@
-Prima e dopo 1.9 – autotest (2026-11-10 16:05)  © 2026 Edoardo Battistel
+Prima e dopo 1.10 – autotest (2026-11-10 16:28)  © 2026 Edoardo Battistel
 Python 3.14.4, numpy 2.3.5
 [ok] scipy  1.16.3
 [ok] astropy  7.2.0

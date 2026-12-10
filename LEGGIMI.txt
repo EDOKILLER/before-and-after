@@ -1,6 +1,19 @@
-PRIMA E DOPO – versione 1.9 (10 novembre 2026)
+PRIMA E DOPO – versione 1.10 (10 novembre 2026)
 © 2026 Edoardo Battistel
 =====================================================================
+
+Novità della 1.10 (dopo la prima prova vera di Eta Carinae)
+----------------
+- prima della misura ogni epoca viene confrontata con l'ultima: quelle che non si correlano
+  (troppo rumore o saturazione, come l'immagine WFPC2 del 1994) vengono escluse dalla misura
+  e restano nell'animazione. Il registro dice quali.
+- Eta Carinae: filtro dei dettagli da 0,1″ a 0,5″ (invece di 0,05″-0,3″: le immagini WFPC2 sono
+  rumorose) e centro dell'espansione fisso sulla stella.
+- MAST: le osservazioni ancora riservate vengono saltate (con la 1.9 l'ACS del 2026 dava
+  «401 Unauthorized»).
+Prova sui FITS allineati veri della 1.9: 1997→2018 +13,06 % → anno 1836 (Grande Eruzione:
+1843); coppia 1997→2001 → 1843 ± 27. L'incertezza scritta (± 3) è troppo piccola: contare
+su una decina di anni.
 
 Novità della 1.9
 ----------------

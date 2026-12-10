@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-PRIMA E DOPO - MOTORE DI CALCOLO (versione 1.9)
+PRIMA E DOPO - MOTORE DI CALCOLO (versione 1.10)
 ===============================================
 © 2026 Edoardo Battistel
 
@@ -40,7 +40,7 @@ import numpy as np
 from scipy import ndimage as ndi
 
 NOME_PROGRAMMA = "Prima e dopo"
-VERSIONE = "1.9"
+VERSIONE = "1.10"
 AUTORE = "Edoardo Battistel"
 COPYRIGHT = f"© 2026 {AUTORE}"
 FIRMA = f"© 2026 {AUTORE}"
@@ -114,6 +114,7 @@ OGGETTI = [
          alias=r"(^|[^a-z0-9])(eta_?car|homunculus|ngc_?3372)($|[^a-z0-9])",
          centro=(161.264963, -59.684528), centro_nome="stella Eta Carinae",
          ellisse=(10.0, 6.0, 132.0), raggio_interno_arcsec=1.5, scala_max=1.45,
+         dettagli_arcsec=(0.1, 0.5), centro_fisso=True,
          distanza_pc=2350.0, anno_evento=1843,
          descrizione=("Nel 1843 Eta Carinae divenne per qualche anno la seconda stella più brillante del cielo: "
                       "la «Grande Eruzione» espulse circa dieci masse solari di gas, che oggi formano i due lobi "
@@ -1050,6 +1051,14 @@ def osservazioni_hubble(ogg, ferma=None, log=None, statistiche=None):
         if esp <= 0.05:
             scarta("esposizione nulla")
             continue
+        try:
+            rilascio = float(r.get("t_obs_release") or 0)
+        except (TypeError, ValueError):
+            rilascio = 0
+        oggi_mjd = (datetime.now(timezone.utc) - MJD_0).total_seconds() / 86400
+        if rilascio > oggi_mjd:
+            scarta("ancora riservata")
+            continue
         oss.append(dict(obsid=str(r.get("obsid")), obs_id=str(r.get("obs_id", "")), anno=anno, esposizione=esp,
                         strumento=strum, filtro=f, livello=int(float(r.get("calib_level") or 0))))
     if log and st["scarti"]:
@@ -1865,7 +1874,7 @@ def scala_campioni(H, s, cx, cy, xs, ys):
     return campiona(H, cx + (xs - cx) / s, cy + (ys - cy) / s)
 
 
-def adatta_scala(H_prima, H_dopo, regione, c0, s_min=0.97, s_max=1.20):
+def adatta_scala(H_prima, H_dopo, regione, c0, s_min=0.97, s_max=1.20, centro_fisso=False):
     ys, xs = np.nonzero(regione)
     xs, ys = xs.astype(float), ys.astype(float)
     b = H_dopo[regione]
@@ -1873,6 +1882,12 @@ def adatta_scala(H_prima, H_dopo, regione, c0, s_min=0.97, s_max=1.20):
     cc = [_corr(scala_campioni(H_prima, s, c0[0], c0[1], xs, ys), b) for s in griglia_s]
     i = int(np.argmax(cc))
     s0 = float(griglia_s[i])
+    if centro_fisso:
+        if 0 < i < len(cc) - 1:
+            y0, y1, y2 = cc[i - 1], cc[i], cc[i + 1]
+            den = y0 - 2 * y1 + y2
+            s0 += (0.5 * (y0 - y2) / den if den < 0 else 0.0) * 0.002
+        return float(s0), float(c0[0]), float(c0[1]), float(cc[i]), (griglia_s, np.array(cc))
     from scipy.optimize import minimize
     f = lambda p: -_corr(scala_campioni(H_prima, p[0], p[1], p[2], xs, ys), b)
     r = minimize(f, [s0, c0[0], c0[1]], method="Nelder-Mead",
@@ -1971,10 +1986,54 @@ def frecce_movimento(H_prima, H_dopo, regione, valido, c, s, lato=24, passo=14):
     return risultati
 
 
+def dettagli(ogg, g, sig):
+    """Scale (pixel) del filtro dei dettagli: piccola e grande."""
+    if ogg.get("dettagli_arcsec"):
+        a, b = ogg["dettagli_arcsec"]
+        return max(a / g.scala, 0.7), max(b / g.scala, 3.0)
+    return max(sig * 0.5, 0.7), 6.0
+
+
+def epoche_correlate(lavoro, buone, log=print):
+    """Confronta ogni epoca con l'ultima (centro fisso, griglia grossolana) e scarta quelle che non
+    si correlano (rumore, saturazione): restituisce le epoche buone."""
+    ogg, g, info, imgs = lavoro["ogg"], lavoro["griglia"], lavoro["info"], lavoro["uguali"]
+    if len(buone) < 3:
+        return buone
+    sig = max([i.get("fwhm_arcsec") or 2.0 for i in info]) / 2.3548 / g.scala
+    sp, sgr = dettagli(ogg, g, sig)
+    ultima = buone[-1]
+    cx, cy = g.world2pix(*ogg["centro"])
+    y, x = np.mgrid[0:g.n, 0:g.n]
+    r = np.hypot(x - cx, y - cy) * g.scala
+    Hu = filamenti(imgs[ultima], sp, sgr)
+    valori = {}
+    for k in buone[:-1]:
+        Hk = filamenti(imgs[k], sp, sgr)
+        reg = maschera_ellisse(g, ogg, 1.0) & (r > ogg.get("raggio_interno_arcsec", 20)) & np.isfinite(Hk) & np.isfinite(Hu)
+        if reg.sum() < 500:
+            valori[k] = 0.0
+            continue
+        ys, xs = np.nonzero(reg)
+        ys, xs = ys[::4].astype(float), xs[::4].astype(float)
+        b = Hu[ys.astype(int), xs.astype(int)]
+        valori[k] = max(_corr(scala_campioni(Hk, s_, cx, cy, xs, ys), b)
+                        for s_ in np.arange(0.99, ogg.get("scala_max", 1.2) + 1e-9, 0.01))
+    migliore = max(valori.values()) if valori else 0
+    tenute = [k for k in buone[:-1] if valori[k] >= 0.4 * migliore] + [ultima]
+    for k in buone[:-1]:
+        if k not in tenute:
+            log(f"   {info[k]['epoca']['etichetta']} {testo_anno(info[k]['epoca']['anno'])}: si correla poco con "
+                f"l'ultima epoca ({valori[k]:.2f} contro {migliore:.2f}): esclusa dalla misura (resta nell'animazione)")
+    return tenute
+
+
 def misura_espansione(lavoro, log=print, progresso=None):
     ogg, g, info = lavoro["ogg"], lavoro["griglia"], lavoro["info"]
     imgs = lavoro["uguali"]
     buone = [k for k, i in enumerate(info) if i["copertura"] >= 0.8] or list(range(len(info)))
+    buone = epoche_correlate(lavoro, buone, log)
+    lavoro["epoche_misura"] = buone
     i0, i1 = buone[0], buone[-1]
     t0_, t1_ = info[i0]["epoca"]["anno"], info[i1]["epoca"]["anno"]
     dt = t1_ - t0_
@@ -1990,7 +2049,8 @@ def misura_espansione(lavoro, log=print, progresso=None):
         stelle = maschera_stelle_ferme(imgs[i0], imgs[i1], 2 * sig + 2)
     log(f"   stelle ferme tolte: {stelle[maschera_ellisse(g, ogg, 1.0)].mean() * 100:.0f} % della nebulosa")
     pulite = [togli_stelle(imgs[i0], stelle), togli_stelle(imgs[i1], stelle)]
-    H0, H1 = (filamenti(a, max(sig * 0.5, 0.7), 6.0) for a in pulite)
+    sp, sgr = dettagli(ogg, g, sig)
+    H0, H1 = (filamenti(a, sp, sgr) for a in pulite)
     for H in (H0, H1):                            # limita i punti saturi
         v = H[np.isfinite(H)]
         if v.size:
@@ -2008,7 +2068,8 @@ def misura_espansione(lavoro, log=print, progresso=None):
         raise ValueError("zona della nebulosa troppo piccola o senza dati")
     if progresso:
         progresso(0.78, "misuro l'ingrandimento della nebulosa")
-    s, cx, cy, cmax, (sg, cc) = adatta_scala(H0, H1, regione, (cx0, cy0), 0.97, ogg.get("scala_max", 1.20))
+    s, cx, cy, cmax, (sg, cc) = adatta_scala(H0, H1, regione, (cx0, cy0), 0.97, ogg.get("scala_max", 1.20),
+                                             centro_fisso=ogg.get("centro_fisso", False))
     k = s - 1
     anno_zero = (s * t0_ - t1_) / (s - 1) if k > 1e-4 else None
     ra_c, dec_c = g.pix2world(np.array([cx]), np.array([cy]))
@@ -2067,7 +2128,7 @@ def misura_espansione(lavoro, log=print, progresso=None):
     v = [f["v_kms"] for f in buone]
     az_f = [f["anno_zero"] for f in buone if f["anno_zero"] is not None]
     coppie, stime = [], {}
-    ep_ok = [k for k, i in enumerate(info) if i["copertura"] >= 0.8]
+    ep_ok = list(lavoro["epoche_misura"])
     if anno_zero is not None and len(ep_ok) >= 3:
         if progresso:
             progresso(0.86, "controllo con le coppie di epoche")
@@ -2153,7 +2214,8 @@ def scala_coppia(lavoro, a, b, centro, anno_zero, raggio_min=None):
         stelle = np.zeros(imgs[a].shape, bool)
     else:
         stelle = maschera_stelle_ferme(imgs[a], imgs[b], 2 * sig + 2)
-    Ha, Hb = (filamenti(togli_stelle(imgs[k], stelle), max(sig * 0.5, 0.7), 6.0) for k in (a, b))
+    sp, sgr = dettagli(ogg, g, sig)
+    Ha, Hb = (filamenti(togli_stelle(imgs[k], stelle), sp, sgr) for k in (a, b))
     for H in (Ha, Hb):
         v = H[np.isfinite(H)]
         if v.size:

@@ -1,6 +1,12 @@
-PRIMA E DOPO – versione 1.2 (10 novembre 2026)
+PRIMA E DOPO – versione 1.3 (10 novembre 2026)
 © 2026 Edoardo Battistel
 =====================================================================
+
+Novità della 1.3
+----------------
+- Chandra: la tabella chanmaster di HEASARC non ha la colonna «obsid»; il numero
+  dell'osservazione è in «datalinkid». Con la 1.2 le 60 osservazioni ACIS senza reticolo
+  di M 1 venivano scartate per questo.
 
 Novità della 1.2
 ----------------

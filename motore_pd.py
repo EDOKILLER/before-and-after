@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-PRIMA E DOPO - MOTORE DI CALCOLO (versione 1.2)
+PRIMA E DOPO - MOTORE DI CALCOLO (versione 1.3)
 ===============================================
 © 2026 Edoardo Battistel
 
@@ -40,7 +40,7 @@ import numpy as np
 from scipy import ndimage as ndi
 
 NOME_PROGRAMMA = "Prima e dopo"
-VERSIONE = "1.2"
+VERSIONE = "1.3"
 AUTORE = "Edoardo Battistel"
 COPYRIGHT = f"© 2026 {AUTORE}"
 FIRMA = f"© 2026 {AUTORE}"
@@ -873,7 +873,7 @@ def osservazioni_chandra(ogg, ferma=None, log=None, statistiche=None):
             scarta(f"stato {stato}")
             continue
         try:
-            obsid = int(float(_campo(r, "obsid", "obs_id")))
+            obsid = int(float(_campo(r, "obsid", "obs_id", "datalinkid")))   # HEASARC 10/11: solo «datalinkid»
         except ValueError:
             scarta("obsid illeggibile")
             continue
